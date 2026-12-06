@@ -1,0 +1,1073 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Post-Quantum Security</title>
+<meta name="description" content="A white paper, from basic to advanced: how post-quantum (quantum-safe) security is built, with the full mathematics of ML-KEM, ML-DSA, SLH-DSA, hybrids and TLS, a tested reference implementation and Python labs.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  renderMathInElement(document.body, {
+    delimiters: [{left: "$$", right: "$$", display: true}, {left: "\\(", right: "\\)", display: false}],
+    throwOnError: false, strict: "ignore"
+  });
+  document.documentElement.setAttribute("data-math", "done");
+});
+</script>
+<style>
+@page { size: Letter; margin: 0.72in 0.7in 0.8in 0.7in;
+  @bottom-center { content: counter(page); font: 600 9pt -apple-system, "Helvetica Neue", Arial, sans-serif; color: #64748b; }
+  @bottom-right { content: "Post-Quantum Security: from zero to implementation"; font: 8pt -apple-system, "Helvetica Neue", Arial, sans-serif; color: #94a3b8; }
+}
+@page cover { margin: 0; @bottom-center { content: none; } @bottom-right { content: none; } }
+:root {
+  --ink: #0f172a; --body: #1e293b; --muted: #64748b; --line: #e2e8f0; --paper: #ffffff;
+  --navy: #0b1f3a; --indigo: #4338ca; --violet: #7c3aed; --teal: #0d9488; --orange: #ea580c; --rose: #e11d48;
+  --green: #15803d; --sky: #0284c7; --amber: #b45309;
+}
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; margin: 0; padding: 0; }
+body { margin: 0; background: var(--paper); color: var(--body); font: 10.4pt/1.55 Georgia, "Times New Roman", serif; }
+h1, h2, h3, h4, .sans, table, .callout .tag, .badge, figcaption, .toc, .kpi { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; }
+h2 { font-size: 17pt; color: var(--ink); margin: 26px 0 8px; line-height: 1.25; break-after: avoid; }
+h3 { font-size: 12.5pt; color: var(--ink); margin: 18px 0 6px; break-after: avoid; }
+h4 { font-size: 10.6pt; color: var(--ink); margin: 14px 0 4px; break-after: avoid; }
+p { margin: 6px 0 8px; text-align: justify; hyphens: auto; }
+ul, ol { margin: 4px 0 8px 0; padding-left: 20px; }
+li { margin: 2px 0; }
+code, .mono { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 8.6pt; }
+pre { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 8.2pt; line-height: 1.45; background: #0f172a; color: #e2e8f0;
+  border-radius: 8px; padding: 10px 12px; white-space: pre-wrap; break-inside: avoid; margin: 8px 0 10px; }
+pre .c { color: #94a3b8; } pre .k { color: #f472b6; } pre .s { color: #86efac; } pre .f { color: #93c5fd; }
+.katex { font-size: 1.06em; }
+.katex-display { margin: 8px 0; overflow-x: visible; }
+a { color: var(--indigo); text-decoration: none; }
+
+/* cover */
+.cover { page: cover; height: 11in; width: 100%; margin: 0; position: relative; overflow: hidden; color: #fff; break-after: page;
+  background: radial-gradient(1200px 700px at 85% 10%, rgba(124,58,237,.55), transparent 60%),
+              radial-gradient(900px 600px at 0% 100%, rgba(13,148,136,.55), transparent 60%),
+              linear-gradient(160deg, #0b1f3a 0%, #1e1b4b 55%, #0f172a 100%); }
+.cover .grid { position: absolute; inset: 0; opacity: .18; }
+.cover .inner { position: absolute; left: 0.85in; right: 0.85in; top: 1.45in; }
+.cover .kicker { font: 700 10pt -apple-system, "Helvetica Neue", Arial, sans-serif; letter-spacing: .22em; text-transform: uppercase; color: #5eead4; }
+.cover h1 { font-size: 36pt; line-height: 1.05; margin: 14px 0 12px; color: #fff; letter-spacing: -.01em; }
+.cover h1 span { background: linear-gradient(90deg, #a5b4fc, #5eead4); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.cover .sub { font: 13.5pt/1.45 Georgia, serif; color: #cbd5e1; max-width: 6in; }
+.cover .chips { margin-top: 26px; display: flex; flex-wrap: wrap; gap: 8px; }
+.cover .chip { font: 700 8.5pt -apple-system, "Helvetica Neue", Arial, sans-serif; padding: 5px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,.35); color: #e0e7ff; background: rgba(255,255,255,.07); }
+.cover .foot { position: absolute; left: 0.85in; right: 0.85in; bottom: 0.8in; font: 9pt/1.5 -apple-system, "Helvetica Neue", Arial, sans-serif; color: #94a3b8; display: flex; justify-content: space-between; }
+.cover .eq { position: absolute; right: 0.85in; bottom: 1.6in; text-align: right; color: #c7d2fe; font-size: 12pt; opacity: .95; }
+
+/* parts and badges */
+.part { break-before: page; margin: 0 0 6px; padding: 18px 20px 16px; border-radius: 12px; color: #fff; }
+.part .no { font: 800 9pt -apple-system, "Helvetica Neue", Arial, sans-serif; letter-spacing: .2em; text-transform: uppercase; opacity: .85; }
+.part .title { font: 800 22pt/1.15 -apple-system, "Helvetica Neue", Arial, sans-serif; margin-top: 4px; }
+.part .what { font: 10pt/1.45 Georgia, serif; margin-top: 6px; opacity: .95; }
+.p1 { background: linear-gradient(120deg, #0284c7, #4338ca); }
+.p2 { background: linear-gradient(120deg, #6d28d9, #a21caf); }
+.p3 { background: linear-gradient(120deg, #0f766e, #0284c7); }
+.p4 { background: linear-gradient(120deg, #c2410c, #e11d48); }
+.p5 { background: linear-gradient(120deg, #9f1239, #6d28d9); }
+.p6 { background: linear-gradient(120deg, #15803d, #0d9488); }
+.p7 { background: linear-gradient(120deg, #334155, #0f172a); }
+.badge { display: inline-block; font-size: 7.4pt; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding: 2px 7px;
+  border-radius: 999px; vertical-align: 2px; margin-left: 8px; }
+.b-basic { background: #dcfce7; color: #166534; } .b-inter { background: #fef3c7; color: #92400e; } .b-adv { background: #fee2e2; color: #991b1b; }
+h2 .num { color: var(--indigo); margin-right: 8px; }
+.s2 h2 .num { color: var(--violet); } .s3 h2 .num { color: var(--teal); } .s4 h2 .num { color: var(--orange); }
+.s5 h2 .num { color: var(--rose); } .s6 h2 .num { color: var(--green); }
+
+/* callouts */
+.callout { border-radius: 10px; padding: 9px 12px 9px 14px; margin: 10px 0 12px; border-left: 5px solid; break-inside: avoid; }
+.callout .tag { display: block; font-size: 7.8pt; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; margin-bottom: 3px; }
+.callout p { margin: 3px 0; }
+.key { background: #eff6ff; border-color: #2563eb; } .key .tag { color: #1d4ed8; }
+.mathbox { background: #f5f3ff; border-color: #7c3aed; } .mathbox .tag { color: #6d28d9; }
+.eng { background: #f0fdfa; border-color: #0d9488; } .eng .tag { color: #0f766e; }
+.warn { background: #fff1f2; border-color: #e11d48; } .warn .tag { color: #be123c; }
+.case { background: #f0fdf4; border-color: #16a34a; } .case .tag { color: #15803d; }
+.defn { background: #fffbeb; border-color: #d97706; } .defn .tag { color: #b45309; }
+
+/* tables */
+table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; font-size: 8.6pt; break-inside: avoid; }
+th { text-align: left; color: #fff; background: var(--indigo); padding: 5px 7px; font-weight: 700; }
+td { padding: 4px 7px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:nth-child(even) td { background: #f8fafc; }
+.t-violet th { background: var(--violet); } .t-teal th { background: var(--teal); } .t-orange th { background: var(--orange); }
+.t-rose th { background: var(--rose); } .t-green th { background: var(--green); } .t-sky th { background: var(--sky); }
+td.ok { color: var(--green); font-weight: 700; } td.bad { color: var(--rose); font-weight: 700; } td.mid { color: var(--amber); font-weight: 700; }
+td.r, th.r { text-align: right; }
+
+figure { margin: 10px 0 14px; break-inside: avoid; text-align: center; }
+figure svg { max-width: 100%; height: auto; }
+figcaption { font-size: 8.4pt; color: var(--muted); margin-top: 4px; }
+
+/* toc and kpis */
+.toc { columns: 2; column-gap: 26px; font-size: 9.2pt; margin: 6px 0 10px; }
+.toc div { break-inside: avoid; margin: 0 0 3px; }
+.toc .pt { font-weight: 800; margin-top: 8px; }
+.toc .lv { font-size: 7pt; font-weight: 800; padding: 1px 5px; border-radius: 6px; margin-left: 4px; }
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0 12px; break-inside: avoid; }
+.kpi { border-radius: 10px; padding: 9px 10px; color: #fff; }
+.kpi b { display: block; font-size: 15pt; line-height: 1.1; }
+.kpi span { font-size: 7.8pt; opacity: .92; }
+.algo { border: 1px solid #ddd6fe; border-radius: 10px; padding: 8px 12px; margin: 8px 0 12px; background: #fcfbff; break-inside: avoid; }
+.algo .name { font: 800 9pt -apple-system, "Helvetica Neue", Arial, sans-serif; color: #5b21b6; letter-spacing: .05em; margin-bottom: 2px; }
+.algo ol { margin: 2px 0 2px; padding-left: 22px; font-size: 9.6pt; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.refs li { font-size: 8.8pt; margin: 3px 0; }
+.small { font-size: 8.8pt; color: var(--muted); }
+
+.pa { background: linear-gradient(120deg, #0369a1, #0d9488); } .pb { background: linear-gradient(120deg, #7e22ce, #db2777); }
+.pc { background: linear-gradient(120deg, #be123c, #ea580c); } .px { background: linear-gradient(120deg, #b45309, #ea580c); }
+.sa h2 .num { color: #0369a1; } .sb h2 .num { color: #7e22ce; } .sc h2 .num { color: #be123c; } .sx h2 .num { color: #b45309; }
+pre.py { break-inside: auto; font-size: 7.3pt; line-height: 1.42; border-left: 4px solid #7c3aed; position: relative; padding-top: 22px; }
+pre.py .file { position: absolute; top: 5px; left: 12px; font: 700 7.4pt -apple-system, "Helvetica Neue", Arial, sans-serif; color: #c4b5fd; letter-spacing: .04em; }
+pre.py .c { color: #94a3b8; font-style: italic; } pre.py .k { color: #f472b6; } pre.py .s { color: #86efac; } pre.py .n { color: #fdba74; } pre.py .f { color: #93c5fd; }
+pre.out { background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; border-left: 4px solid #0d9488; font-size: 7.6pt; }
+</style>
+</head>
+<body>
+
+<!-- ======================================================================= COVER -->
+<section class="cover">
+  <svg class="grid" width="100%" height="100%" viewBox="0 0 816 1056" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs><pattern id="g" width="34" height="34" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.6" fill="#a5b4fc"/></pattern></defs>
+    <rect width="816" height="1056" fill="url(#g)"/>
+    <g stroke="#5eead4" stroke-width="1.2" fill="none" opacity=".9">
+      <path d="M520 160 L622 228 L590 330 L470 300 Z"/><path d="M622 228 L724 296 L692 398 L590 330"/>
+      <path d="M470 300 L590 330 L558 432 L438 402 Z"/>
+    </g>
+  </svg>
+  <div class="inner">
+    <div class="kicker">White paper and course · December 2026</div>
+    <h1>Post-Quantum Security<br><span>from zero to implementation</span></h1>
+    <div class="sub">From zero to production: what computer security is, why every algorithm from DES and MD5 to RSA was replaced, what AI and quantum computers change, the full mathematics of the NIST standards (ML-KEM, ML-DSA, SLH-DSA), and a working implementation with eight Python labs.</div>
+    <div class="chips">
+      <span class="chip">FIPS 203 · ML-KEM</span><span class="chip">FIPS 204 · ML-DSA</span><span class="chip">FIPS 205 · SLH-DSA</span>
+      <span class="chip">Module-LWE</span><span class="chip">X25519MLKEM768</span><span class="chip">Hybrid KEM &amp; signatures</span><span class="chip">8 Python labs</span><span class="chip">Tested code</span>
+    </div>
+  </div>
+  <div class="eq">\( \mathbf{t} = \mathbf{A}\mathbf{s} + \mathbf{e} \in \mathcal{R}_q^{k},\quad \mathcal{R}_q = \mathbb{Z}_q[X]/(X^{256}+1) \)</div>
+  <div class="foot"><span>github.com/aisemanticexpert/post-quantum-security</span><span>Basic → Intermediate → Advanced</span></div>
+</section>
+
+<!-- ======================================================================= FRONT MATTER -->
+<h2 style="margin-top:0">How to read this paper</h2>
+<p>This paper takes you from "what is computer security?" to implementing the NIST post-quantum standards in Python. It is written so that a curious non-specialist, a working engineer and a security specialist can each read it at their own depth. Every section carries a level badge:</p>
+<table class="t-sky">
+<tr><th style="width:18%">Level</th><th>Who it is for</th><th style="width:36%">Read</th></tr>
+<tr><td><span class="badge b-basic" style="margin:0">Basic</span></td><td>Anyone: students, managers, product owners. No mathematics beyond school level.</td><td>Parts I–III, §14–15, §28–29, Labs 1, 2 and 6</td></tr>
+<tr><td><span class="badge b-inter" style="margin:0">Intermediate</span></td><td>Software, platform and security engineers who integrate and review cryptography.</td><td>Add Part IV, §16, Parts VII–IX, Labs 3, 7 and 8</td></tr>
+<tr><td><span class="badge b-adv" style="margin:0">Advanced</span></td><td>Implementers and auditors of cryptographic code, protocol designers.</td><td>Everything, especially Parts V–VI and Labs 4 and 5</td></tr>
+</table>
+
+<div class="callout key"><span class="tag">Executive summary</span>
+<p><b>1.</b> Security rests on four tools: symmetric ciphers, hash functions, key exchange and signatures. Each has been replaced several times in 50 years, always for a reason: faster computers, better mathematics, or attacks on implementations (Parts I–II).</p>
+<p><b>2.</b> AI does not break the mathematics of today's algorithms; it makes every other attack faster and cheaper. A large quantum computer does break the mathematics of RSA, Diffie–Hellman and elliptic curves (Shor's algorithm), while only weakening AES and SHA (Grover's algorithm), so AES-256 and SHA-3 remain safe (Parts III–IV).</p>
+<p><b>3.</b> Encrypted traffic recorded today can be decrypted later (<i>harvest now, decrypt later</i>), so key exchange must move first.</p>
+<p><b>4.</b> NIST standardised the replacements in August 2024: <b>ML-KEM</b> (FIPS 203) for key establishment, <b>ML-DSA</b> (FIPS 204) and <b>SLH-DSA</b> (FIPS 205) for signatures. Parts V–VI give their complete mathematics.</p>
+<p><b>5.</b> Deploy <b>hybrids</b>: a post-quantum scheme combined with a classical one, secure while either holds. Browsers already negotiate <code>X25519MLKEM768</code> in TLS 1.3 (Part VII).</p>
+<p><b>6.</b> Part IX is a working, tested implementation (the <code>pqsec</code> toolkit) and Part X has eight Python labs, including ML-KEM-768 written from scratch and verified against a production library. Code: <code>github.com/aisemanticexpert/post-quantum-security</code>.</p>
+</div>
+
+<div class="kpis">
+  <div class="kpi" style="background:linear-gradient(135deg,#4338ca,#7c3aed)"><b>1,088 B</b><span>ML-KEM-768 ciphertext (vs 32 B for X25519)</span></div>
+  <div class="kpi" style="background:linear-gradient(135deg,#0d9488,#0284c7)"><b>3,309 B</b><span>ML-DSA-65 signature (vs 64 B for Ed25519)</span></div>
+  <div class="kpi" style="background:linear-gradient(135deg,#ea580c,#e11d48)"><b>14.9 µs</b><span>ML-KEM-768 encapsulation, measured (Apple M1 Pro)</span></div>
+  <div class="kpi" style="background:linear-gradient(135deg,#15803d,#0d9488)"><b>2<sup>−164</sup></b><span>ML-KEM-768 decryption-failure probability</span></div>
+</div>
+
+<h3>Contents</h3>
+<div class="toc">
+  <div class="pt" style="color:#0369a1">Part I · Security from zero</div>
+  <div>1. What are we protecting? <span class="lv b-basic">B</span></div>
+  <div>2. The four building blocks <span class="lv b-basic">B</span></div>
+  <div>3. How they work together: opening a website <span class="lv b-basic">B</span></div>
+  <div>4. Measuring strength: bits of security <span class="lv b-basic">B</span></div>
+  <div class="pt" style="color:#7e22ce">Part II · Evolution: every algorithm has a reason</div>
+  <div>5. Symmetric ciphers: DES to AES <span class="lv b-basic">B</span></div>
+  <div>6. Hash functions: MD5, SHA-1, SHA-2, SHA-3 <span class="lv b-basic">B</span></div>
+  <div>7. Public key: Diffie–Hellman, RSA, elliptic curves <span class="lv b-basic">B</span></div>
+  <div>8. Protocols: SSL to TLS 1.3 <span class="lv b-basic">B</span></div>
+  <div>9. The pattern, and the lesson <span class="lv b-basic">B</span></div>
+  <div class="pt" style="color:#be123c">Part III · The new attackers</div>
+  <div>10. What AI changes, and what it does not <span class="lv b-basic">B</span></div>
+  <div class="pt" style="color:#4338ca">Part IV · The quantum threat</div>
+  <div>11. Qubits, superposition and interference <span class="lv b-basic">B</span></div>
+  <div>12. Shor's algorithm: why RSA and ECC fall <span class="lv b-inter">I</span></div>
+  <div>13. Grover's algorithm: why AES-256 survives <span class="lv b-inter">I</span></div>
+  <div>14. Harvest now, decrypt later <span class="lv b-basic">B</span></div>
+  <div>15. What breaks and what survives <span class="lv b-basic">B</span></div>
+  <div class="pt" style="color:#7c3aed">Part V · Mathematical foundations</div>
+  <div>16. Lattices and hard problems <span class="lv b-inter">I</span></div>
+  <div>17. Learning With Errors, Ring- and Module-LWE <span class="lv b-adv">A</span></div>
+  <div>18. Polynomial rings and the NTT <span class="lv b-adv">A</span></div>
+  <div>19. Noise, rounding, hashing and XOFs <span class="lv b-adv">A</span></div>
+  <div class="pt" style="color:#0d9488">Part VI · The NIST standards</div>
+  <div>20. ML-KEM (FIPS 203), complete <span class="lv b-adv">A</span></div>
+  <div>21. ML-DSA (FIPS 204), complete <span class="lv b-adv">A</span></div>
+  <div>22. SLH-DSA (FIPS 205): hash-based signatures <span class="lv b-adv">A</span></div>
+  <div>23. FN-DSA, HQC and the wider landscape <span class="lv b-inter">I</span></div>
+  <div class="pt" style="color:#ea580c">Part VII · Hybrids and protocols</div>
+  <div>24. Hybrid KEMs and combiners <span class="lv b-adv">A</span></div>
+  <div>25. TLS 1.3 with X25519MLKEM768 <span class="lv b-inter">I</span></div>
+  <div>26. Hybrid signatures, certificates, SSH, messaging <span class="lv b-inter">I</span></div>
+  <div class="pt" style="color:#e11d48">Part VIII · Engineering it</div>
+  <div>27. Implementation pitfalls and side channels <span class="lv b-inter">I</span></div>
+  <div>28. Performance and sizes, measured <span class="lv b-basic">B</span></div>
+  <div>29. A migration playbook <span class="lv b-basic">B</span></div>
+  <div class="pt" style="color:#15803d">Part IX · A pragmatic implementation</div>
+  <div>30. The pqsec toolkit, with full code <span class="lv b-inter">I</span></div>
+  <div class="pt" style="color:#b45309">Part X · Hands-on labs in Python</div>
+  <div>31–39. Eight labs, from toy RSA to ML-KEM from scratch <span class="lv b-basic">B</span> <span class="lv b-adv">A</span></div>
+  <div>40. A teaching plan <span class="lv b-basic">B</span></div>
+  <div class="pt" style="color:#334155">Appendices</div>
+  <div>A. Security categories · B. Glossary · C. References</div>
+</div>
+
+<!-- ======================================================================= PART I (new) -->
+<div class="part pa"><div class="no">Part I</div><div class="title">Security from zero</div>
+<div class="what">No background needed. What computer security protects, the four tools it is built from, how they work together every time you open a website, and how "strength" is measured.</div></div>
+
+<section class="sa">
+<h2><span class="num">1</span>What are we protecting?<span class="badge b-basic">Basic</span></h2>
+<p>Every security system, from a door lock to a bank's data centre, tries to guarantee a small number of things. In computing they are:</p>
+<table class="t-sky">
+<tr><th style="width:19%">Goal</th><th style="width:36%">Plain meaning</th><th>Everyday example</th></tr>
+<tr><td><b>Confidentiality</b></td><td>Only the intended people can read it.</td><td>A sealed envelope: the postman carries your letter but cannot read it.</td></tr>
+<tr><td><b>Integrity</b></td><td>Nobody changed it on the way.</td><td>A tamper-evident seal on a medicine bottle.</td></tr>
+<tr><td><b>Authentication</b></td><td>You know who you are talking to.</td><td>Checking a passport photo against the face.</td></tr>
+<tr><td><b>Non-repudiation</b></td><td>The sender cannot later deny sending it.</td><td>A handwritten signature on a contract.</td></tr>
+<tr><td><b>Availability</b></td><td>The service is there when you need it.</td><td>A cash machine that works on a Sunday.</td></tr>
+</table>
+<p>Cryptography is the mathematics that delivers the first four. It assumes a strong opponent: the attacker can read, record, block and change <i>everything</i> that travels over the network. The only thing the attacker does not have is a <b>key</b>, a secret number.</p>
+<div class="callout key"><span class="tag">Kerckhoffs's principle (1883)</span><p>A system must stay secure even if everything about it, except the key, is public. This is why modern algorithms are published and attacked in the open for years before anyone trusts them, and why "secret, home-made" encryption is a warning sign.</p></div>
+
+<h2><span class="num">2</span>The four building blocks<span class="badge b-basic">Basic</span></h2>
+<p>Almost all security software is assembled from four tools. They do <b>different jobs</b> and are used <b>together</b>; none of them replaces another.</p>
+<table class="t-sky">
+<tr><th style="width:17%">Tool</th><th style="width:27%">Think of it as</th><th style="width:22%">Gives you</th><th style="width:19%">Examples</th><th>Quantum computer?</th></tr>
+<tr><td><b>Symmetric cipher</b></td><td>A safe with one key: the same key locks and unlocks. Very fast.</td><td>Confidentiality of bulk data</td><td>DES, AES, ChaCha20</td><td class="ok">Weakened only: use 256-bit keys</td></tr>
+<tr><td><b>Hash function</b></td><td>A fingerprint of data: any file becomes a short fixed-size value; you cannot go backwards.</td><td>Integrity; the thing signatures sign; password storage</td><td>MD5, SHA-1, SHA-256, SHA-3</td><td class="ok">Weakened only: use ≥ 256-bit output</td></tr>
+<tr><td><b>Key exchange / public-key encryption</b></td><td>A letterbox: anyone can drop a message in (public key), only the owner can open it (private key).</td><td>Two strangers agree on a shared secret key over a public network</td><td>Diffie–Hellman, RSA, ECDH, <b>ML-KEM</b></td><td class="bad">RSA, DH, ECDH broken</td></tr>
+<tr><td><b>Digital signature</b></td><td>A wax seal that only you can make and everyone can check.</td><td>Authentication, integrity, non-repudiation</td><td>RSA, ECDSA, Ed25519, <b>ML-DSA</b></td><td class="bad">RSA, ECDSA, Ed25519 broken</td></tr>
+</table>
+<div class="callout warn"><span class="tag">A common confusion</span><p>"If we had RSA, why did we need MD5, SHA-1 and SHA-256?" Because RSA and SHA are not competitors. RSA is slow and can only process a number smaller than its key, so nobody signs a whole file with it: you first compute the file's <b>hash</b> (a 32-byte fingerprint) and RSA signs the fingerprint. RSA without a hash function is useless for signatures; a hash function without RSA cannot prove who made the fingerprint. Each family then evolved for its own reasons, which Part II tells.</p></div>
+
+<h2><span class="num">3</span>How the blocks work together: opening a website<span class="badge b-basic">Basic</span></h2>
+<p>When your browser shows a padlock for <code>https://your-bank.example</code>, all four tools ran in about a tenth of a second:</p>
+<table class="t-sky">
+<tr><th style="width:6%">#</th><th style="width:34%">Step</th><th style="width:24%">Tool used</th><th>Why</th></tr>
+<tr><td>1</td><td>Browser and server each send a public value and derive the same secret key.</td><td>Key exchange</td><td>They never met before; an eavesdropper sees the public values but cannot compute the key.</td></tr>
+<tr><td>2</td><td>The server shows a certificate: "this public key belongs to your-bank.example", signed by an authority your browser trusts.</td><td>Signature (+ hash)</td><td>Proves you are talking to the bank and not to an impostor in the middle.</td></tr>
+<tr><td>3</td><td>The server signs the conversation so far.</td><td>Signature (+ hash)</td><td>Proves it owns the certificate's private key right now.</td></tr>
+<tr><td>4</td><td>Everything after that (pages, passwords) is encrypted with the shared key.</td><td>Symmetric cipher</td><td>Fast: gigabytes per second.</td></tr>
+<tr><td>5</td><td>Every encrypted record carries a short tag.</td><td>Hash-based / AEAD tag</td><td>Any changed byte is detected and the record refused.</td></tr>
+</table>
+<p>This protocol is TLS. Steps 1 to 3 use <b>public-key</b> cryptography: exactly the part a quantum computer breaks. Steps 4 and 5 use symmetric cryptography, which survives. Keep this picture in mind: the rest of this paper is about replacing steps 1 to 3.</p>
+
+<h2><span class="num">4</span>Measuring strength: bits of security<span class="badge b-basic">Basic</span></h2>
+<p>An algorithm has <b>\(k\) bits of security</b> if the best known attack needs about \(2^k\) operations. Each extra bit doubles the attacker's work. Suppose an attacker can try \(10^{12}\) keys every second (a large cluster):</p>
+<table class="t-sky">
+<tr><th>Security</th><th>Operations</th><th>Time at \(10^{12}\) per second</th><th>Verdict</th></tr>
+<tr><td>40 bits</td><td>\(2^{40}\approx 10^{12}\)</td><td>1 second</td><td class="bad">A toy</td></tr>
+<tr><td>56 bits (DES)</td><td>\(2^{56}\approx 7\times10^{16}\)</td><td>20 hours</td><td class="bad">Broken in practice since 1998</td></tr>
+<tr><td>64 bits</td><td>\(2^{64}\approx 2\times10^{19}\)</td><td>7 months</td><td class="bad">Within reach of large attackers</td></tr>
+<tr><td>80 bits</td><td>\(2^{80}\approx 10^{24}\)</td><td>38,000 years</td><td class="mid">Retired: computers keep getting faster</td></tr>
+<tr><td>128 bits</td><td>\(2^{128}\approx 3\times10^{38}\)</td><td>\(10^{19}\) years (a billion times the age of the universe)</td><td class="ok">Today's standard</td></tr>
+<tr><td>256 bits</td><td>\(2^{256}\approx 10^{77}\)</td><td>beyond physical possibility</td><td class="ok">Margin against quantum search</td></tr>
+</table>
+<p><b>Key length is not security level.</b> For a symmetric cipher the best attack is trying every key, so AES-128 has 128 bits of security. For RSA the attacker does not try keys; they <i>factor</i> a number, which is far faster than brute force. That is why RSA needs a 3,072-bit key to reach the 128 bits an elliptic curve reaches with 256:</p>
+<table class="t-sky">
+<tr><th>Security level</th><th>Symmetric</th><th>Hash</th><th>RSA / Diffie–Hellman</th><th>Elliptic curve</th></tr>
+<tr><td>80 bits (retired)</td><td>2-key 3DES</td><td>SHA-1</td><td>1,024 bits</td><td>160 bits</td></tr>
+<tr><td>112 bits</td><td>3-key 3DES</td><td>SHA-224</td><td>2,048 bits</td><td>224 bits</td></tr>
+<tr><td>128 bits</td><td>AES-128</td><td>SHA-256</td><td>3,072 bits</td><td>256 bits</td></tr>
+<tr><td>256 bits</td><td>AES-256</td><td>SHA-512</td><td>15,360 bits</td><td>521 bits</td></tr>
+</table>
+<p class="small">Equivalences from NIST SP 800-57. Lab 1 lets you factor small RSA keys yourself and feel the difference.</p>
+</section>
+
+<!-- ======================================================================= PART II (new) -->
+<div class="part pb"><div class="no">Part II</div><div class="title">Evolution: every algorithm exists for a reason</div>
+<div class="what">Nobody replaces a working algorithm for fun. Each generation appeared because the one before it was broken, was about to be, or was too slow. Read this history and post-quantum cryptography stops looking like a revolution: it is the next step of a 50-year pattern.</div></div>
+
+<section class="sb">
+<h2><span class="num">5</span>Symmetric ciphers: from DES to AES<span class="badge b-basic">Basic</span></h2>
+<table class="t-violet">
+<tr><th style="width:15%">Algorithm</th><th style="width:9%">Born</th><th style="width:32%">Why it was created</th><th>What ended it</th></tr>
+<tr><td>Caesar, Vigenère, Enigma</td><td>antiquity–1930s</td><td>Secrecy by scrambling letters.</td><td>Patterns of language survive: frequency analysis; Enigma broken at Bletchley Park with early computers.</td></tr>
+<tr><td><b>DES</b></td><td>1977</td><td>The first public, standardised cipher for banks and government.</td><td>Its 56-bit key was too short. In 1998 the EFF's "Deep Crack" machine found a key in 56 hours.</td></tr>
+<tr><td><b>3DES</b></td><td>1998</td><td>A stop-gap: run DES three times to get a longer key without new hardware.</td><td>Slow, and its 64-bit block leaks data after about 32 GB (Sweet32, 2016). Disallowed by NIST after 2023.</td></tr>
+<tr><td><b>RC4</b></td><td>1987</td><td>A very fast stream cipher for software (SSL, Wi-Fi WEP).</td><td>Statistical biases in its output; WEP cracked in minutes (2001); prohibited in TLS in 2015.</td></tr>
+<tr><td><b>AES</b></td><td>2001</td><td>An open world-wide competition to replace DES: 128-bit blocks, keys of 128, 192 or 256 bits, fast in software and hardware.</td><td class="ok">Unbroken. AES-256 remains safe against quantum computers.</td></tr>
+<tr><td>ChaCha20</td><td>2008</td><td>Fast and constant-time on phones without AES hardware.</td><td class="ok">Unbroken.</td></tr>
+</table>
+<p><b>How you use a cipher evolved too.</b> ECB mode encrypted equal blocks to equal ciphertexts (the famous penguin picture that stays visible). CBC mode hid patterns but gave no integrity, and "padding oracle" attacks (2002; POODLE and Lucky13 later) decrypted traffic without the key. The answer was <b>authenticated encryption</b> (AES-GCM, ChaCha20-Poly1305): encryption and a tamper-detecting tag in one operation. This paper's reference implementation uses AES-256-GCM.</p>
+<div class="callout key"><span class="tag">Reason for every step</span><p>DES → AES: computers got fast enough to try every 56-bit key. CBC → GCM: attackers started <i>modifying</i> ciphertexts, not just reading them.</p></div>
+
+<h2><span class="num">6</span>Hash functions: MD5, SHA-1, SHA-2, SHA-3<span class="badge b-basic">Basic</span></h2>
+<p>A cryptographic hash must make three things infeasible: finding an input for a given fingerprint (<i>preimage</i>), finding a second input with the same fingerprint as a given one (<i>second preimage</i>), and finding <i>any</i> two inputs with the same fingerprint (<i>collision</i>). Because of the birthday paradox, collisions in an \(n\)-bit hash take only about \(2^{n/2}\) tries, so the output must be twice as long as the security you want.</p>
+<table class="t-violet">
+<tr><th style="width:12%">Hash</th><th style="width:8%">Born</th><th style="width:9%">Output</th><th style="width:28%">Why it was created</th><th>What ended it</th></tr>
+<tr><td><b>MD5</b></td><td>1992</td><td>128 bits</td><td>A fast fingerprint for files and signatures (replacing MD4, already cracking).</td><td>Wang and Yu found collisions in 2004; by 2008 researchers forged a trusted certificate; in 2012 the Flame malware forged a Microsoft signature with an MD5 collision.</td></tr>
+<tr><td><b>SHA-1</b></td><td>1995</td><td>160 bits</td><td>A government standard with a longer output than MD5.</td><td>A theoretical attack in 2005 (\(2^{69}\) instead of \(2^{80}\)); a real collision, "SHAttered", in 2017; chosen-prefix collisions in 2020.</td></tr>
+<tr><td><b>SHA-2</b> (SHA-256, SHA-512)</td><td>2001</td><td>224–512 bits</td><td>Longer outputs and a stronger design, ready before SHA-1 fell.</td><td class="ok">Unbroken.</td></tr>
+<tr><td><b>SHA-3</b> (Keccak)</td><td>2015</td><td>224–512 bits, or any length (SHAKE)</td><td><b>Insurance</b>: MD5, SHA-1 and SHA-2 share one design family. NIST ran a competition for a completely different construction (a "sponge") in case SHA-2 followed SHA-1.</td><td class="ok">Unbroken. The post-quantum standards are built on it.</td></tr>
+</table>
+<p><b>Passwords are a separate story.</b> A fast hash is good for files and bad for passwords: an attacker with a stolen database tries billions of guesses per second. So slow, memory-hungry hashes were invented on purpose: bcrypt (1999), scrypt (2009), Argon2 (2015).</p>
+<div class="callout key"><span class="tag">Reason for every step</span><p>MD5 → SHA-1 → SHA-2: mathematicians found collisions faster than brute force, and the output was too short. SHA-2 → SHA-3: not a break, but the lesson that you should own a spare built on different mathematics. Post-quantum cryptography repeats this exact move with hybrids and with SLH-DSA.</p></div>
+
+<h2><span class="num">7</span>Public-key cryptography: Diffie–Hellman, RSA, elliptic curves<span class="badge b-basic">Basic</span></h2>
+<p>Until 1976 two people needed to meet (or trust a courier) to share a key. Diffie and Hellman showed that two strangers can agree on a secret in public; in 1977 Rivest, Shamir and Adleman built RSA, which also gave signatures. Both rest on a one-way mathematical problem: easy to do, hard to undo.</p>
+<table class="t-violet">
+<tr><th style="width:17%">Step</th><th style="width:9%">When</th><th style="width:34%">Why</th><th>What happened next</th></tr>
+<tr><td>Diffie–Hellman, RSA</td><td>1976–77</td><td>Solve the key-distribution problem; make digital signatures possible.</td><td>The start of e-commerce, PGP, SSL.</td></tr>
+<tr><td>RSA keys grow: 512 → 1,024 → 2,048 → 3,072 bits</td><td>1990s–today</td><td>Factoring got better: RSA-129 (a 129-<i>digit</i> number) fell in 1994, RSA-512 in 1999, RSA-768 in 2009, RSA-829 in 2020.</td><td>1,024-bit keys were disallowed after 2013. Bigger keys are slower: a problem for phones and smart cards.</td></tr>
+<tr><td>Padding: PKCS#1 v1.5 → OAEP, PSS</td><td>1993–98</td><td>"Textbook" RSA is deterministic and malleable (Lab 1). Bleichenbacher's 1998 attack decrypted SSL traffic by sending a million malformed messages.</td><td>The attack kept returning for 20 years (DROWN 2016, ROBOT 2017): removing a weak option from the world takes decades.</td></tr>
+<tr><td><b>Elliptic curves</b> (ECDH, ECDSA)</td><td>1985; used from ~2005</td><td>The same security with far smaller keys: 256 bits instead of 3,072. Faster, less bandwidth.</td><td>Some early curves and implementations were fragile (bad random numbers leaked Sony's PlayStation 3 signing key in 2010).</td></tr>
+<tr><td>Curve25519, Ed25519</td><td>2006, 2011</td><td>Curves designed so that the simple implementation is the safe, constant-time one.</td><td>Today's default in TLS, SSH and messaging.</td></tr>
+<tr><td>Forward secrecy (ephemeral keys)</td><td>2013 on</td><td>With static RSA key transport, stealing the server key later decrypts <i>all</i> recorded past traffic.</td><td>TLS 1.3 allows only ephemeral key exchange.</td></tr>
+<tr><td><b>Post-quantum</b>: ML-KEM, ML-DSA, SLH-DSA</td><td>2024</td><td>Shor's algorithm (1994) breaks factoring <i>and</i> elliptic curves at any key size.</td><td>This paper.</td></tr>
+</table>
+
+<h2><span class="num">8</span>Protocols: SSL to TLS 1.3<span class="badge b-basic">Basic</span></h2>
+<table class="t-violet">
+<tr><th style="width:15%">Version</th><th style="width:9%">Year</th><th>Why the next one was needed</th></tr>
+<tr><td>SSL 2.0, 3.0</td><td>1995–96</td><td>Design flaws; SSL 3.0 finished off by POODLE (2014).</td></tr>
+<tr><td>TLS 1.0, 1.1</td><td>1999, 2006</td><td>CBC weaknesses (BEAST, 2011); built on MD5 and SHA-1. Deprecated in 2021.</td></tr>
+<tr><td>TLS 1.2</td><td>2008</td><td>Added SHA-256 and AES-GCM, but kept every old option switchable, so "downgrade" attacks (FREAK, Logjam, 2015) forced connections back to 1990s export-grade keys.</td></tr>
+<tr><td><b>TLS 1.3</b></td><td>2018</td><td>Removed the weak options altogether: forward secrecy and authenticated encryption only, a faster handshake. Its "named groups" made it easy to add the post-quantum hybrid X25519MLKEM768 (Part VII).</td></tr>
+</table>
+
+<h2><span class="num">9</span>The pattern, and the lesson<span class="badge b-basic">Basic</span></h2>
+<p>Put the histories side by side and four causes explain every replacement:</p>
+<table class="t-violet">
+<tr><th style="width:26%">Cause</th><th style="width:36%">Examples</th><th>Defence</th></tr>
+<tr><td><b>1. Faster computers</b></td><td>DES's 56-bit key; RSA-512; 80-bit security</td><td>Longer keys, with margin</td></tr>
+<tr><td><b>2. Better mathematics</b></td><td>MD5 and SHA-1 collisions; the number field sieve against RSA</td><td>Open competitions, years of public analysis, a spare algorithm of a different family</td></tr>
+<tr><td><b>3. Attacks on the implementation, not the algorithm</b></td><td>Padding oracles, timing side channels, bad random numbers, Heartbleed (2014)</td><td>Simple designs, constant-time code, vetted libraries, testing</td></tr>
+<tr><td><b>4. A new kind of computer</b></td><td>Shor's algorithm against RSA, DH and elliptic curves</td><td><b>New mathematical problems</b>: this is the first time in 50 years that cause 4 applies</td></tr>
+</table>
+<div class="callout eng"><span class="tag">The engineer's lesson: crypto-agility</span><p>Algorithms have a shelf life of 15 to 25 years, and removing an old one from deployed systems takes another 10 to 20. Build systems so that the algorithm is a labelled, replaceable part: store an algorithm identifier with every key, ciphertext and signature. Every structure in this paper's code carries an <code>"alg"</code> field for that reason.</p></div>
+</section>
+
+<!-- ======================================================================= PART III (new) -->
+<div class="part pc"><div class="no">Part III</div><div class="title">The new attackers: AI and quantum computers</div>
+<div class="what">Two technologies are changing the attacker. They are often mixed up. One makes attackers faster and cheaper; the other breaks the mathematics itself.</div></div>
+
+<section class="sc">
+<h2><span class="num">10</span>What AI changes, and what it does not<span class="badge b-basic">Basic</span></h2>
+<p>It is often said that "with AI, all the old algorithms are at stake". The accurate picture is more useful:</p>
+<div class="callout warn"><span class="tag">Precise statement</span><p><b>AI does not break the mathematics</b> of AES, SHA-2, RSA or elliptic curves. No machine-learning system has factored an RSA-2048 key or found an AES key faster than brute force; the best published neural-network cryptanalysis (Gohr, 2019) improves attacks only on a deliberately weakened cipher (Speck reduced to 11 of its 22 rounds). What breaks RSA and elliptic curves outright is the <b>quantum computer</b> (Part IV). What AI does is make every <i>other</i> attack cheaper, faster and available to less-skilled attackers.</p></div>
+<table class="t-rose">
+<tr><th style="width:24%">Where AI helps the attacker</th><th style="width:40%">How</th><th>Defence</th></tr>
+<tr><td>Side-channel attacks</td><td>Deep-learning models recover keys from power, electromagnetic or timing traces with far fewer measurements, and defeat some masking countermeasures.</td><td>Constant-time code (Part VIII); hardware countermeasures</td></tr>
+<tr><td>Finding software bugs</td><td>Language models and AI-guided fuzzers find memory-safety and logic bugs in protocol and cryptography code at scale.</td><td>Use the same tools first; memory-safe languages; small, audited libraries</td></tr>
+<tr><td>Passwords</td><td>Models trained on leaked passwords guess human-chosen ones far better than dictionaries.</td><td>Passkeys, multi-factor authentication, slow password hashes (Argon2, scrypt)</td></tr>
+<tr><td>People</td><td>Fluent, personalised phishing in any language; cloned voices and deepfake video for fraud.</td><td>Phishing-resistant authentication (FIDO2), verification by a second channel</td></tr>
+<tr><td>Scale and speed</td><td>Automated reconnaissance and exploit development: the time from a published flaw to mass exploitation shrinks from weeks to hours.</td><td>Fast patching, signed and verified releases (Part IX)</td></tr>
+</table>
+<p>Three consequences for engineers:</p>
+<ol>
+<li><b>The weakest link moves away from the algorithm.</b> Implementation quality, key storage and human factors matter more every year. That is why half of this paper is about engineering.</li>
+<li><b>AI and quantum compound.</b> AI-assisted attackers collect and sort more encrypted traffic today (harvest now), and a quantum computer decrypts it later.</li>
+<li><b>Defenders have the same tools.</b> AI helps review code, detect intrusions and migrate cryptography faster. The side with better discipline wins.</li>
+</ol>
+<div class="callout key"><span class="tag">The plan of the rest of the paper</span><p>Part IV: how a quantum computer breaks public-key cryptography. Parts V and VI: the mathematics and the exact algorithms that replace it. Part VII: how to combine old and new safely. Part VIII: how to build it without the mistakes AI-assisted attackers look for. Part IX: a working implementation. Part X: eight hands-on labs in Python.</p></div>
+</section>
+
+<!-- ======================================================================= PART I -->
+<div class="part p1"><div class="no">Part IV</div><div class="title">The quantum threat</div>
+<div class="what">What a quantum computer does differently, the two algorithms that matter to cryptography, and the timeline arithmetic that makes this a problem today.</div></div>
+
+<section class="s1">
+<h2><span class="num">11</span>Qubits, superposition and interference<span class="badge b-basic">Basic</span></h2>
+<p>A classical bit is 0 or 1. A <b>qubit</b> is a unit vector in a two-dimensional complex vector space, written in Dirac notation as</p>
+$$ |\psi\rangle = \alpha|0\rangle + \beta|1\rangle, \qquad \alpha,\beta\in\mathbb{C},\quad |\alpha|^2+|\beta|^2 = 1. $$
+<p>Measuring it gives 0 with probability \(|\alpha|^2\) and 1 with probability \(|\beta|^2\). A register of \(n\) qubits lives in a space of dimension \(2^n\): its state is a superposition \(\sum_{x\in\{0,1\}^n}\alpha_x|x\rangle\) of all \(2^n\) bit strings at once. Gates are unitary matrices \(U\) (\(U^\dagger U = I\)); for example the Hadamard gate</p>
+$$ H = \tfrac{1}{\sqrt2}\begin{pmatrix}1&1\\1&-1\end{pmatrix},\qquad H^{\otimes n}|0\rangle^{\otimes n} = \frac{1}{\sqrt{2^n}}\sum_{x=0}^{2^n-1}|x\rangle . $$
+<p>A quantum computer is not a machine that "tries every key at once": a measurement returns just one outcome. Its power comes from <b>interference</b>: algorithms arrange amplitudes so that wrong answers cancel and the structure we want (a period, a marked item) is amplified. Only problems with exploitable structure get exponential speed-ups. Factoring and discrete logarithms have such structure; generic search only gets a square-root speed-up.</p>
+<div class="callout key"><span class="tag">Key idea</span><p>Cryptography is broken by quantum computers only where the hard problem hides a <b>periodic structure</b> (factoring, discrete logs). Lattice, code and hash problems have no known structure of that kind; that is why the new standards are built on them.</p></div>
+
+<h2><span class="num">12</span>Shor's algorithm: why RSA and ECC fall<span class="badge b-inter">Intermediate</span></h2>
+<h3>12.1 From factoring to order finding</h3>
+<p>Let \(N = pq\) be an RSA modulus and pick a random \(a\) with \(\gcd(a,N)=1\). The <b>order</b> of \(a\) is the smallest \(r>0\) with \(a^r\equiv 1 \pmod N\). If \(r\) is even and \(a^{r/2}\not\equiv -1\pmod N\), then</p>
+$$ N \;\big|\; (a^{r/2}-1)(a^{r/2}+1) \quad\Longrightarrow\quad p,q \in \{\gcd(a^{r/2}\pm 1, N)\}. $$
+<p>For a random \(a\) this happens with probability at least \(1/2\), so factoring reduces to finding the period \(r\) of \(f(x) = a^x \bmod N\).</p>
+<h3>12.2 Period finding with the quantum Fourier transform</h3>
+<p>With two registers, Shor's algorithm prepares \(\frac{1}{\sqrt Q}\sum_{x=0}^{Q-1}|x\rangle|a^x \bmod N\rangle\) (with \(N^2\le Q<2N^2\)), measures the second register, which leaves the first in a periodic superposition \(\sum_j |x_0 + jr\rangle\), and applies the quantum Fourier transform</p>
+$$ \mathrm{QFT}_Q:\; |x\rangle \mapsto \frac{1}{\sqrt Q}\sum_{y=0}^{Q-1} e^{2\pi i\,xy/Q}\,|y\rangle . $$
+<p>Amplitudes add constructively only near multiples of \(Q/r\). Measuring gives \(y\approx kQ/r\); the continued-fraction expansion of \(y/Q\) yields \(r\). The QFT on \(n\) qubits costs \(O(n^2)\) gates, and modular exponentiation \(O(n^3)\) with schoolbook arithmetic, so factoring an \(n\)-bit modulus is polynomial: roughly \(O(n^3)\) gates, against the sub-exponential \(\exp\!\big(O(n^{1/3}(\log n)^{2/3})\big)\) of the best classical algorithm (the number field sieve).</p>
+<h3>12.3 Discrete logarithms and elliptic curves</h3>
+<p>The same machinery solves the hidden-subgroup problem in \(\mathbb{Z}_r\times\mathbb{Z}_r\): given \(g\) and \(h = g^{s}\) in a group of order \(r\), the function \(f(x,y) = g^x h^{-y}\) has period lattice \(\{(x,y): x\equiv sy \pmod r\}\), and two-dimensional Fourier sampling reveals \(s\). This breaks finite-field Diffie–Hellman, DSA, ECDH, ECDSA and EdDSA. Elliptic curves fall <i>sooner</i> than RSA at equal classical strength because their groups are smaller: a 256-bit curve needs on the order of 2,300 logical qubits (Roetteler et al., 2017), against roughly \(2n\)–\(3n\) logical qubits for an \(n\)-bit RSA modulus.</p>
+<div class="callout defn"><span class="tag">Resource estimates</span><p>Estimates keep falling as circuits improve. Gidney (2025) estimates that RSA-2048 could be factored in under a week with fewer than one million noisy physical qubits (error rate \(10^{-3}\)), down from 20 million in 2019. No machine of that size exists today; the point is that the target moves toward us.</p></div>
+
+<h2><span class="num">13</span>Grover's algorithm: why AES-256 survives<span class="badge b-inter">Intermediate</span></h2>
+<p>Grover's algorithm finds a marked item among \(N\) unstructured candidates. Start from the uniform superposition \(|\psi\rangle = H^{\otimes n}|0\rangle\), and repeat the <b>Grover iterate</b> \(G = D\,O_f\), where</p>
+$$ O_f|x\rangle = (-1)^{f(x)}|x\rangle,\qquad D = 2|\psi\rangle\langle\psi| - I . $$
+<p>Geometrically each iterate rotates the state by \(2\theta\) toward the marked subspace, with \(\sin\theta = \sqrt{M/N}\) for \(M\) marked items. After \(k\) iterations the success probability is \(\sin^2\!\big((2k+1)\theta\big)\), which is maximal at</p>
+$$ k_{\mathrm{opt}} = \left\lfloor \frac{\pi}{4}\sqrt{\frac{N}{M}} \right\rfloor \quad\Longrightarrow\quad \text{key search over } 2^{\kappa}\text{ keys costs } \approx \tfrac{\pi}{4}\,2^{\kappa/2}\ \text{iterations.} $$
+<p>So a \(\kappa\)-bit key offers about \(\kappa/2\) bits against a quantum attacker: AES-128 drops to roughly 64 bits, AES-256 to 128 bits, which is still far out of reach. In practice it is worse for the attacker: Grover's iterations are strictly sequential, each one evaluates AES as a reversible circuit, and splitting the search over \(P\) machines only gives a \(\sqrt P\) speed-up. For hash collisions the Brassard–Høyer–Tapp algorithm needs \(O(2^{n/3})\) queries but also \(O(2^{n/3})\) quantum memory, which makes it no better than the classical \(2^{n/2}\) birthday bound in realistic cost models.</p>
+<div class="callout key"><span class="tag">Rule of thumb</span><p>Double symmetric key lengths, keep hash outputs at 256 bits or more. AES-256, ChaCha20, HMAC-SHA-256, SHA-384/512, SHA-3, HKDF and memory-hard password hashes (scrypt, Argon2) remain safe.</p></div>
+
+<h2><span class="num">14</span>Harvest now, decrypt later; Mosca's inequality<span class="badge b-basic">Basic</span></h2>
+<p>An adversary can record encrypted traffic today and decrypt it once a cryptographically relevant quantum computer (CRQC) exists. Mosca's inequality turns that into a planning rule. Let</p>
+<ul><li>\(x\) = how many years the data must stay confidential (its shelf life),</li>
+<li>\(y\) = how many years the migration to post-quantum cryptography takes,</li>
+<li>\(z\) = how many years until a CRQC exists.</li></ul>
+$$ \text{If}\quad x + y > z \quad\text{then data is already at risk.} $$
+<figure>
+<svg width="640" height="150" viewBox="0 0 640 150" font-family="-apple-system, Helvetica Neue, Arial, sans-serif" font-size="11">
+  <line x1="40" y1="120" x2="610" y2="120" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="40" y="138" fill="#64748b">today</text>
+  <rect x="40" y="30" width="250" height="26" rx="6" fill="#0284c7"/><text x="52" y="48" fill="#fff" font-weight="700">y: migration time</text>
+  <rect x="290" y="30" width="260" height="26" rx="6" fill="#7c3aed"/><text x="302" y="48" fill="#fff" font-weight="700">x: data must stay secret</text>
+  <rect x="40" y="74" width="420" height="26" rx="6" fill="#e11d48"/><text x="52" y="92" fill="#fff" font-weight="700">z: years until a quantum computer breaks RSA/ECC</text>
+  <line x1="460" y1="20" x2="460" y2="120" stroke="#e11d48" stroke-dasharray="4 3"/>
+  <rect x="460" y="30" width="90" height="26" rx="0" fill="url(#hatch)" opacity=".9"/>
+  <defs><pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="8" fill="#fecdd3"/></pattern></defs>
+  <text x="468" y="72" fill="#be123c" font-weight="700">exposed: x + y − z</text>
+</svg>
+<figcaption>Figure 1. Mosca's inequality. Anything still secret after the quantum computer arrives (hatched) is exposed if it was recorded.</figcaption>
+</figure>
+<p>Governments have set dates accordingly. NIST IR 8547 (draft, 2024) proposes deprecating quantum-vulnerable public-key algorithms at the 112-bit level after 2030 and disallowing them after 2035. The NSA's CNSA 2.0 asks for post-quantum algorithms in software and firmware signing first, with web browsers, servers and cloud services supporting and preferring them by 2025 and using them exclusively by 2033.</p>
+
+<h2><span class="num">15</span>What breaks and what survives<span class="badge b-basic">Basic</span></h2>
+<table>
+<tr><th style="width:24%">Primitive</th><th style="width:26%">Used for</th><th style="width:18%">Quantum attack</th><th>Verdict and replacement</th></tr>
+<tr><td>RSA (any size)</td><td>Key transport, signatures</td><td>Shor</td><td class="bad">Broken. ML-KEM, ML-DSA / SLH-DSA</td></tr>
+<tr><td>(EC)DH, X25519</td><td>Key agreement</td><td>Shor</td><td class="bad">Broken. ML-KEM (hybrid X25519MLKEM768 now)</td></tr>
+<tr><td>ECDSA, Ed25519, DSA</td><td>Signatures, certificates</td><td>Shor</td><td class="bad">Broken. ML-DSA, SLH-DSA, FN-DSA</td></tr>
+<tr><td>AES-128</td><td>Bulk encryption</td><td>Grover (2<sup>64</sup>)</td><td class="mid">Weakened. Prefer AES-256</td></tr>
+<tr><td>AES-256, ChaCha20</td><td>Bulk encryption</td><td>Grover (2<sup>128</sup>)</td><td class="ok">Safe</td></tr>
+<tr><td>SHA-256, SHA-384/512, SHA-3</td><td>Hashing, HMAC, KDFs</td><td>Grover / BHT</td><td class="ok">Safe at ≥ 256-bit output</td></tr>
+<tr><td>scrypt, Argon2, bcrypt</td><td>Password storage</td><td>Grover on the guessing</td><td class="ok">Safe (a strong password remains the limit)</td></tr>
+</table>
+</section>
+
+<!-- ======================================================================= PART II -->
+<div class="part p2"><div class="no">Part V</div><div class="title">Mathematical foundations</div>
+<div class="what">Lattices, the Learning-With-Errors problem and its structured variants, polynomial rings and the number-theoretic transform: the machinery under ML-KEM and ML-DSA.</div></div>
+
+<section class="s2">
+<h2><span class="num">16</span>Lattices and hard problems<span class="badge b-inter">Intermediate</span></h2>
+<p>A <b>lattice</b> is the set of integer combinations of \(n\) linearly independent basis vectors \(\mathbf{b}_1,\dots,\mathbf{b}_n\in\mathbb{R}^m\):</p>
+$$ \mathcal{L}(\mathbf{B}) = \{\mathbf{B}\mathbf{z} : \mathbf{z}\in\mathbb{Z}^n\},\qquad \mathbf{B} = [\mathbf{b}_1\,|\,\cdots\,|\,\mathbf{b}_n]. $$
+<p>The same lattice has infinitely many bases (\(\mathbf{B}' = \mathbf{B}\mathbf{U}\) for any unimodular \(\mathbf{U}\)). A <i>good</i> basis is short and nearly orthogonal; a <i>bad</i> one is long and skewed. The classic hard problems:</p>
+<ul>
+<li><b>SVP</b> (shortest vector): find the shortest non-zero vector, of length \(\lambda_1(\mathcal{L})\).</li>
+<li><b>CVP</b> (closest vector): given a target \(\mathbf{t}\), find the lattice point nearest to it.</li>
+<li><b>BDD</b> (bounded-distance decoding): CVP when \(\mathbf{t}\) is promised to lie very close to the lattice: \(\mathbf{t} = \mathbf{v} + \mathbf{e}\) with small \(\mathbf{e}\). LWE is exactly this.</li>
+</ul>
+<figure>
+<svg width="600" height="210" viewBox="0 0 600 210" font-family="-apple-system, Helvetica Neue, Arial, sans-serif" font-size="11">
+  <g fill="#7c3aed">
+    <!-- lattice points generated by b1=(46,10), b2=(14,38) -->
+    <circle cx="60" cy="180" r="3"/><circle cx="106" cy="170" r="3"/><circle cx="152" cy="160" r="3"/><circle cx="198" cy="150" r="3"/><circle cx="244" cy="140" r="3"/><circle cx="290" cy="130" r="3"/>
+    <circle cx="74" cy="142" r="3"/><circle cx="120" cy="132" r="3"/><circle cx="166" cy="122" r="3"/><circle cx="212" cy="112" r="3"/><circle cx="258" cy="102" r="3"/><circle cx="304" cy="92" r="3"/>
+    <circle cx="88" cy="104" r="3"/><circle cx="134" cy="94" r="3"/><circle cx="180" cy="84" r="3"/><circle cx="226" cy="74" r="3"/><circle cx="272" cy="64" r="3"/><circle cx="318" cy="54" r="3"/>
+    <circle cx="102" cy="66" r="3"/><circle cx="148" cy="56" r="3"/><circle cx="194" cy="46" r="3"/><circle cx="240" cy="36" r="3"/><circle cx="286" cy="26" r="3"/>
+  </g>
+  <line x1="166" y1="122" x2="212" y2="112" stroke="#0d9488" stroke-width="2.5" marker-end="url(#ar)"/>
+  <line x1="166" y1="122" x2="180" y2="84" stroke="#0d9488" stroke-width="2.5" marker-end="url(#ar)"/>
+  <text x="208" y="128" fill="#0f766e" font-weight="700">b₁</text><text x="156" y="92" fill="#0f766e" font-weight="700">b₂</text>
+  <circle cx="236" cy="100" r="4.5" fill="#e11d48"/><text x="244" y="104" fill="#be123c" font-weight="700">t = v + e</text>
+  <line x1="226" y1="74" x2="236" y2="100" stroke="#e11d48" stroke-dasharray="3 2"/>
+  <defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#0d9488"/></marker></defs>
+  <g font-size="11" fill="#334155">
+    <text x="360" y="44" font-weight="700" fill="#5b21b6">Two dimensions: easy.</text>
+    <text x="360" y="62">With a good basis (b₁, b₂) the closest</text>
+    <text x="360" y="78">lattice point to t is found by rounding.</text>
+    <text x="360" y="104" font-weight="700" fill="#5b21b6">Hundreds of dimensions: hard.</text>
+    <text x="360" y="122">Given only a bad basis, no known</text>
+    <text x="360" y="138">classical or quantum algorithm finds</text>
+    <text x="360" y="154">the close point v in less than</text>
+    <text x="360" y="170">exponential time 2^Θ(n).</text>
+  </g>
+</svg>
+<figcaption>Figure 2. A two-dimensional lattice, a basis and a bounded-distance-decoding target. Security comes from dimension: ML-KEM-768 works in dimension 768.</figcaption>
+</figure>
+<p><b>How hard?</b> The best attacks reduce the basis with BKZ, whose inner routine solves SVP in dimension \(\beta\) (the block size). The cost of that inner step is estimated by the <b>core-SVP</b> model: \(2^{0.292\beta}\) classically (lattice sieving) and \(2^{0.265\beta}\) with a quantum speed-up to sieving. A scheme's security level is the block size \(\beta\) an attack needs, plugged into these formulas. No algorithm, classical or quantum, is known to beat \(2^{\Theta(\beta)}\): Shor's period-finding has nothing periodic to work on.</p>
+
+<h2><span class="num">17</span>Learning With Errors, Ring- and Module-LWE<span class="badge b-adv">Advanced</span></h2>
+<h3>17.1 Plain LWE</h3>
+<div class="callout defn"><span class="tag">Definition (Regev, 2005)</span>
+<p>Fix integers \(n, m, q\) and a narrow error distribution \(\chi\) over \(\mathbb{Z}\). Sample \(\mathbf{A}\xleftarrow{\$}\mathbb{Z}_q^{m\times n}\), a secret \(\mathbf{s}\leftarrow\chi^n\) and errors \(\mathbf{e}\leftarrow\chi^m\), and set \(\mathbf{b} = \mathbf{A}\mathbf{s}+\mathbf{e} \bmod q\).
+<b>Search-LWE</b>: given \((\mathbf{A},\mathbf{b})\), find \(\mathbf{s}\). <b>Decision-LWE</b>: distinguish \((\mathbf{A},\mathbf{b})\) from uniform \((\mathbf{A},\mathbf{u})\).</p></div>
+<p>Without the error, \(\mathbf{s}\) follows from Gaussian elimination in polynomial time. The small error turns it into BDD in the \(q\)-ary lattice \(\Lambda_q(\mathbf{A}) = \{\mathbf{y}\in\mathbb{Z}^m: \mathbf{y}\equiv\mathbf{A}\mathbf{x} \bmod q\}\). Regev proved that for Gaussian error of width \(\alpha q > 2\sqrt n\), solving LWE on average is at least as hard as <i>quantumly</i> solving the worst-case lattice problems GapSVP and SIVP within factors \(\tilde O(n/\alpha)\). This worst-case-to-average-case reduction is why LWE is trusted as a foundation.</p>
+<p><b>Encryption from LWE.</b> Public key \((\mathbf{A},\mathbf{t}=\mathbf{A}\mathbf{s}+\mathbf{e})\). To encrypt a bit \(\mu\): pick small \(\mathbf{r},\mathbf{e}_1,e_2\), send \(\mathbf{u} = \mathbf{A}^{\!\top}\mathbf{r}+\mathbf{e}_1\) and \(v = \mathbf{t}^{\!\top}\mathbf{r} + e_2 + \mu\lfloor q/2\rceil\). Decryption computes</p>
+$$ v - \mathbf{s}^{\!\top}\mathbf{u} = \mathbf{e}^{\!\top}\mathbf{r} + e_2 - \mathbf{s}^{\!\top}\mathbf{e}_1 + \mu\lfloor q/2\rceil , $$
+<p>a small noise term plus \(\mu\lfloor q/2\rceil\): rounding to \(0\) or \(q/2\) recovers \(\mu\) whenever the noise stays below \(q/4\). That is the entire idea behind ML-KEM; the rest is efficiency and chosen-ciphertext security.</p>
+<h3>17.2 Rings and modules</h3>
+<p>Plain LWE has quadratic-size keys (\(\mathbf{A}\) has \(mn\) entries). Structured variants replace integers by polynomials in</p>
+$$ \mathcal{R}_q = \mathbb{Z}_q[X]/(X^n+1),\qquad n \text{ a power of two} , $$
+<p>where multiplication wraps around negatively (\(X^n = -1\)). One ring element encodes an \(n\times n\) <i>negacyclic</i> matrix, so a matrix of ring elements is far smaller than the matrix it stands for. <b>Ring-LWE</b> (Lyubashevsky–Peikert–Regev, 2010) uses one ring element per sample. <b>Module-LWE</b> (Langlois–Stehlé, 2015) uses a \(k\times\ell\) matrix of ring elements:</p>
+$$ \mathbf{A}\in\mathcal{R}_q^{k\times \ell},\quad \mathbf{s}\in\mathcal{R}_q^{\ell},\ \mathbf{e}\in\mathcal{R}_q^{k}\ \text{with small coefficients},\quad \mathbf{t} = \mathbf{A}\mathbf{s}+\mathbf{e}. $$
+<p>The module rank is the security dial: ML-KEM keeps one ring, \(n=256\), \(q=3329\), and chooses \(k\in\{2,3,4\}\) for its three security categories, so a single optimised polynomial-arithmetic core serves all of them. The lattice dimension is \(nk\): 512, 768 or 1024.</p>
+<div class="callout mathbox"><span class="tag">Why negacyclic</span><p>In \(\mathbb{Z}_q[X]/(X^n+1)\) with \(f = \sum f_iX^i\) and \(g=\sum g_jX^j\), the product's coefficient is \(h_k = \sum_{i+j=k} f_ig_j - \sum_{i+j=k+n} f_ig_j\). The polynomial \(X^n+1\) is the \(2n\)-th cyclotomic polynomial, irreducible over \(\mathbb{Q}\), which keeps the algebra free of the easy sub-structures that would weaken the lattice; and it splits modulo suitable primes, which makes multiplication fast (next section).</p></div>
+
+<h2><span class="num">18</span>Polynomial rings and the number-theoretic transform<span class="badge b-adv">Advanced</span></h2>
+<p>Multiplying two degree-255 polynomials naively costs \(256^2\) multiplications. The <b>number-theoretic transform</b> (NTT) is a Fourier transform over \(\mathbb{Z}_q\) that brings this to \(O(n\log n)\). It needs roots of unity modulo \(q\).</p>
+<h3>18.1 ML-KEM: an incomplete NTT</h3>
+<p>For ML-KEM, \(q = 3329 = 13\cdot 2^8 + 1\), so \(256\mid q-1\) and \(\zeta = 17\) is a primitive 256-th root of unity modulo \(q\) (\(17^{128}\equiv -1\)). There is no primitive 512-th root, so \(X^{256}+1\) splits only into 128 quadratic factors:</p>
+$$ X^{256}+1 \;=\; \prod_{i=0}^{127}\big(X^2 - \zeta^{\,2\,\mathrm{BitRev}_7(i)+1}\big) \pmod q . $$
+<p>By the Chinese remainder theorem \(\mathcal{R}_q \cong \prod_{i}\mathbb{Z}_q[X]/(X^2-\gamma_i)\) with \(\gamma_i = \zeta^{2\mathrm{BitRev}_7(i)+1}\). The NTT of \(f\) lists its 128 residues; with even and odd coefficients separated,</p>
+$$ \hat f_{2i} = \sum_{j=0}^{127} f_{2j}\,\zeta^{(2\mathrm{BitRev}_7(i)+1)\,j},\qquad \hat f_{2i+1} = \sum_{j=0}^{127} f_{2j+1}\,\zeta^{(2\mathrm{BitRev}_7(i)+1)\,j}. $$
+<p>Multiplication in the NTT domain is 128 independent products of linear polynomials modulo \(X^2-\gamma_i\):</p>
+$$ (a_0 + a_1X)(b_0+b_1X) \bmod (X^2-\gamma) = (a_0b_0 + a_1b_1\gamma) + (a_0b_1 + a_1b_0)X . $$
+<p>This is the "\(\circ\)" in the algorithms below. Public matrices are sampled <i>directly</i> in the NTT domain, so a key generation needs one forward transform per secret polynomial and none for \(\mathbf{A}\).</p>
+<h3>18.2 ML-DSA: a complete NTT</h3>
+<p>ML-DSA uses \(q = 8\,380\,417 = 2^{23}-2^{13}+1\), so \(512\mid q-1\) and \(\zeta = 1753\) is a primitive 512-th root of unity. Then \(X^{256}+1 = \prod_{i=0}^{255}(X - \zeta^{2\mathrm{BitRev}_8(i)+1})\) splits completely, and NTT-domain multiplication is plain coordinate-wise multiplication.</p>
+<h3>18.3 Modular reduction without division</h3>
+<p>Implementations avoid the slow (and timing-variable) division instruction. <b>Montgomery reduction</b> with \(R = 2^{16}\) for ML-KEM: precompute \(q' = q^{-1} \bmod R\) (\(=-3327\) as a signed 16-bit value); for \(|a| < qR/2\),</p>
+$$ u = a\,q' \bmod R,\qquad t = \frac{a - u\,q}{R} \;\Rightarrow\; t\equiv aR^{-1} \pmod q,\quad |t|\lt q . $$
+<p><b>Barrett reduction</b>: with \(v = \lfloor 2^{26}/q \rceil = 20159\), compute \(t = \lfloor (v\,a + 2^{25})/2^{26}\rfloor\) and \(r = a - tq\), a representative of \(a \bmod q\) close to zero. Both use only multiplications and shifts, so they run in constant time.</p>
+
+<h2><span class="num">19</span>Noise, rounding, hashing and XOFs<span class="badge b-adv">Advanced</span></h2>
+<h3>19.1 The centered binomial distribution</h3>
+<p>Secrets and errors are sampled from \(\mathrm{CBD}_\eta\): take \(2\eta\) uniform bits and return \(\sum_{i=1}^{\eta}(a_i - b_i)\). It is supported on \([-\eta,\eta]\), has mean 0 and variance \(\eta/2\), and needs no floating point or rejection loops. For \(\eta = 2\) the probabilities of \(-2,\dots,2\) are \(\tfrac{1}{16},\tfrac{4}{16},\tfrac{6}{16},\tfrac{4}{16},\tfrac{1}{16}\).</p>
+<h3>19.2 Compression</h3>
+<p>Ciphertext coefficients are rounded to \(d\) bits to save space:</p>
+$$ \mathrm{Compress}_d(x) = \Big\lceil \tfrac{2^d}{q}\,x \Big\rfloor \bmod 2^d,\qquad \mathrm{Decompress}_d(y) = \Big\lceil \tfrac{q}{2^d}\,y \Big\rfloor . $$
+<p>The round trip adds a bounded error: \(\big|\mathrm{Decompress}_d(\mathrm{Compress}_d(x)) - x \operatorname{mod}^{\pm} q\big| \le \lceil q/2^{d+1}\rfloor\). Compression is deliberately lossy: the dropped low bits behave like extra LWE noise.</p>
+<h3>19.3 Hash functions and extendable-output functions</h3>
+<p>Both standards use the SHA-3 family (Keccak, a sponge with capacity \(c\) and security \(c/2\) bits): SHA3-256 and SHA3-512 as hashes, SHAKE128 to expand the public seed \(\rho\) into the matrix \(\mathbf{A}\), and SHAKE256 as a pseudorandom function and key-derivation function. Expanding \(\mathbf{A}\) from a 32-byte seed is what keeps public keys small: the 9 polynomials of an ML-KEM-768 matrix are never transmitted.</p>
+</section>
+
+<!-- ======================================================================= PART III -->
+<div class="part p3"><div class="no">Part VI</div><div class="title">The NIST standards, completely</div>
+<div class="what">ML-KEM and ML-DSA step by step, with the correctness argument behind every step; SLH-DSA's hash-based construction; and the rest of the landscape.</div></div>
+
+<section class="s3">
+<h2><span class="num">20</span>ML-KEM (FIPS 203)<span class="badge b-adv">Advanced</span></h2>
+<p>ML-KEM (formerly CRYSTALS-Kyber) is a <b>key-encapsulation mechanism</b>: <code>KeyGen</code> makes a key pair, <code>Encaps(ek)</code> returns a fresh 32-byte shared key \(K\) and a ciphertext \(c\), and <code>Decaps(dk, c)</code> recovers \(K\). It is built in two layers: an LWE public-key encryption scheme <b>K-PKE</b> that is only secure against passive attackers (IND-CPA), lifted to chosen-ciphertext security (IND-CCA2) by a variant of the <b>Fujisaki–Okamoto transform</b>.</p>
+<table class="t-teal">
+<tr><th>Parameter set</th><th>\(k\)</th><th>\(\eta_1\)</th><th>\(\eta_2\)</th><th>\(d_u\)</th><th>\(d_v\)</th><th class="r">ek (B)</th><th class="r">dk (B)</th><th class="r">ct (B)</th><th>Category</th><th>Failure prob.</th></tr>
+<tr><td>ML-KEM-512</td><td>2</td><td>3</td><td>2</td><td>10</td><td>4</td><td class="r">800</td><td class="r">1,632</td><td class="r">768</td><td>1 (AES-128)</td><td>\(2^{-139}\)</td></tr>
+<tr><td>ML-KEM-768</td><td>3</td><td>2</td><td>2</td><td>10</td><td>4</td><td class="r">1,184</td><td class="r">2,400</td><td class="r">1,088</td><td>3 (AES-192)</td><td>\(2^{-164}\)</td></tr>
+<tr><td>ML-KEM-1024</td><td>4</td><td>2</td><td>2</td><td>11</td><td>5</td><td class="r">1,568</td><td class="r">3,168</td><td class="r">1,568</td><td>5 (AES-256)</td><td>\(2^{-174}\)</td></tr>
+</table>
+<p class="small">All sets: \(n = 256\), \(q = 3329\), shared key 32 bytes. Hash functions: \(H=\)SHA3-256, \(G=\)SHA3-512, \(J(s)=\)SHAKE256\((s, 32)\), \(\mathrm{PRF}_\eta(s,b)=\)SHAKE256\((s\|b,\,64\eta)\), XOF \(=\)SHAKE128.</p>
+
+<h3>20.1 K-PKE: the encryption core</h3>
+<div class="algo"><div class="name">K-PKE.KeyGen(d)</div><ol>
+<li>\((\rho,\sigma) \leftarrow G(d\,\|\,k)\) — two 32-byte seeds; the byte \(k\) separates parameter sets.</li>
+<li>\(\hat{\mathbf{A}}[i,j] \leftarrow \mathrm{SampleNTT}(\rho\,\|\,j\,\|\,i)\) for \(i,j\lt k\) — uniform in the NTT domain, by rejection from SHAKE128.</li>
+<li>\(\mathbf{s}[i] \leftarrow \mathrm{CBD}_{\eta_1}(\mathrm{PRF}_{\eta_1}(\sigma, N{+}{+}))\), \(\ \mathbf{e}[i] \leftarrow \mathrm{CBD}_{\eta_1}(\mathrm{PRF}_{\eta_1}(\sigma, N{+}{+}))\).</li>
+<li>\(\hat{\mathbf{s}} \leftarrow \mathrm{NTT}(\mathbf{s}),\ \hat{\mathbf{e}} \leftarrow \mathrm{NTT}(\mathbf{e})\), \(\ \hat{\mathbf{t}} \leftarrow \hat{\mathbf{A}}\circ\hat{\mathbf{s}} + \hat{\mathbf{e}}\).</li>
+<li>\(\mathsf{ek}_{\mathrm{PKE}} \leftarrow \mathrm{ByteEncode}_{12}(\hat{\mathbf{t}})\,\|\,\rho\); \(\ \mathsf{dk}_{\mathrm{PKE}} \leftarrow \mathrm{ByteEncode}_{12}(\hat{\mathbf{s}})\).</li></ol></div>
+<div class="algo"><div class="name">K-PKE.Encrypt(ek, m, r)</div><ol>
+<li>Decode \(\hat{\mathbf{t}}\) and \(\rho\) from \(\mathsf{ek}\); regenerate \(\hat{\mathbf{A}}\) from \(\rho\).</li>
+<li>\(\mathbf{y}\leftarrow\mathrm{CBD}_{\eta_1}\), \(\mathbf{e}_1\leftarrow\mathrm{CBD}_{\eta_2}\), \(e_2\leftarrow\mathrm{CBD}_{\eta_2}\), all from \(\mathrm{PRF}(r, \cdot)\): encryption is deterministic given \(r\).</li>
+<li>\(\mathbf{u} \leftarrow \mathrm{NTT}^{-1}(\hat{\mathbf{A}}^{\!\top}\circ\hat{\mathbf{y}}) + \mathbf{e}_1\).</li>
+<li>\(\mu \leftarrow \mathrm{Decompress}_1(\mathrm{ByteDecode}_1(m))\) — each message bit becomes \(0\) or \(\lceil q/2\rfloor = 1665\).</li>
+<li>\(v \leftarrow \mathrm{NTT}^{-1}(\hat{\mathbf{t}}^{\!\top}\circ\hat{\mathbf{y}}) + e_2 + \mu\).</li>
+<li>\(c \leftarrow \mathrm{ByteEncode}_{d_u}(\mathrm{Compress}_{d_u}(\mathbf{u}))\,\|\,\mathrm{ByteEncode}_{d_v}(\mathrm{Compress}_{d_v}(v))\).</li></ol></div>
+<div class="algo"><div class="name">K-PKE.Decrypt(dk, c)</div><ol>
+<li>\(\mathbf{u}' \leftarrow \mathrm{Decompress}_{d_u}(c_1)\), \(v' \leftarrow \mathrm{Decompress}_{d_v}(c_2)\).</li>
+<li>\(w \leftarrow v' - \mathrm{NTT}^{-1}(\hat{\mathbf{s}}^{\!\top}\circ\mathrm{NTT}(\mathbf{u}'))\).</li>
+<li>\(m \leftarrow \mathrm{ByteEncode}_1(\mathrm{Compress}_1(w))\) — each coefficient rounds to the nearer of \(0\) and \(q/2\).</li></ol></div>
+<div class="callout mathbox"><span class="tag">Why decryption works</span>
+<p>Write the compression errors as \(\mathbf{u}' = \mathbf{u} + \mathbf{c}_u\) and \(v' = v + c_v\). Substituting \(\mathbf{t} = \mathbf{A}\mathbf{s} + \mathbf{e}\):</p>
+$$ \begin{aligned} w &= v + c_v - \mathbf{s}^{\!\top}(\mathbf{u}+\mathbf{c}_u) = (\mathbf{A}\mathbf{s}+\mathbf{e})^{\!\top}\mathbf{y} + e_2 + \mu + c_v - \mathbf{s}^{\!\top}(\mathbf{A}^{\!\top}\mathbf{y} + \mathbf{e}_1 + \mathbf{c}_u)\\ &= \mu + \underbrace{\mathbf{e}^{\!\top}\mathbf{y} + e_2 + c_v - \mathbf{s}^{\!\top}\mathbf{e}_1 - \mathbf{s}^{\!\top}\mathbf{c}_u}_{\text{small noise } n_w}. \end{aligned} $$
+<p>The terms \(\mathbf{s}^{\!\top}\mathbf{A}^{\!\top}\mathbf{y}\) cancel exactly. Decryption is correct whenever every coefficient satisfies \(\|n_w\|_\infty < \lceil q/4 \rfloor = 832\). All terms are sums of products of small CBD samples, and the probability that any of the 256 coefficients exceeds the bound is computed exactly by convolution of distributions: \(2^{-164}\) for ML-KEM-768.</p></div>
+
+<h3>20.2 ML-KEM: chosen-ciphertext security</h3>
+<div class="algo"><div class="name">ML-KEM.KeyGen()</div><ol>
+<li>\(d, z \xleftarrow{\$} \{0,1\}^{256}\).</li>
+<li>\((\mathsf{ek}_{\mathrm{PKE}}, \mathsf{dk}_{\mathrm{PKE}}) \leftarrow \text{K-PKE.KeyGen}(d)\).</li>
+<li>\(\mathsf{ek} \leftarrow \mathsf{ek}_{\mathrm{PKE}}\); \(\ \mathsf{dk} \leftarrow \mathsf{dk}_{\mathrm{PKE}}\,\|\,\mathsf{ek}\,\|\,H(\mathsf{ek})\,\|\,z\).</li></ol></div>
+<div class="two">
+<div class="algo"><div class="name">ML-KEM.Encaps(ek)</div><ol>
+<li>\(m \xleftarrow{\$} \{0,1\}^{256}\).</li>
+<li>\((K, r) \leftarrow G(m\,\|\,H(\mathsf{ek}))\).</li>
+<li>\(c \leftarrow \text{K-PKE.Encrypt}(\mathsf{ek}, m, r)\).</li>
+<li>return \((K, c)\).</li></ol></div>
+<div class="algo"><div class="name">ML-KEM.Decaps(dk, c)</div><ol>
+<li>\(m' \leftarrow \text{K-PKE.Decrypt}(\mathsf{dk}_{\mathrm{PKE}}, c)\).</li>
+<li>\((K', r') \leftarrow G(m'\,\|\,h)\); \(\ \bar K \leftarrow J(z\,\|\,c)\).</li>
+<li>\(c' \leftarrow \text{K-PKE.Encrypt}(\mathsf{ek}, m', r')\).</li>
+<li>if \(c \ne c'\): \(K' \leftarrow \bar K\) (in constant time). return \(K'\).</li></ol></div>
+</div>
+<p><b>Re-encryption check.</b> Decaps re-runs the deterministic encryption with the recovered \(m'\) and compares ciphertexts. A malformed ciphertext crafted to probe the secret key (the classic key-recovery attack on IND-CPA lattice schemes) fails the comparison, and the attacker receives \(\bar K = J(z\,\|\,c)\): a pseudorandom key unrelated to \(\mathbf{s}\). This <b>implicit rejection</b> leaks nothing, not even whether the ciphertext was rejected. Hashing \(H(\mathsf{ek})\) into \(G\) binds the key to the recipient (multi-target protection).</p>
+<div class="callout warn"><span class="tag">Implementation must-dos</span>
+<p>Compare \(c\) and \(c'\) and select \(K'\) or \(\bar K\) in <b>constant time</b>; never return an error. Validate inputs as FIPS 203 requires: the <i>encapsulation-key check</i> \(\mathrm{ByteEncode}_{12}(\mathrm{ByteDecode}_{12}(\mathsf{ek}_{\mathrm{coeffs}})) = \mathsf{ek}_{\mathrm{coeffs}}\) (every coefficient below \(q\)) and, for stored keys, the hash check \(H(\mathsf{ek}) = h\) inside \(\mathsf{dk}\).</p></div>
+<p><b>Security.</b> ML-KEM is IND-CCA2 secure in the (quantum) random-oracle model, assuming decision-MLWE is hard. The round-3 analysis estimated core-SVP costs of about \(2^{118}\) (ML-KEM-512), \(2^{182}\) (768) and \(2^{256}\) (1024) classically, \(2^{107}\), \(2^{165}\), \(2^{232}\) quantumly; NIST maps the sets to categories 1, 3 and 5.</p>
+
+<figure>
+<svg width="640" height="168" viewBox="0 0 640 168" font-family="-apple-system, Helvetica Neue, Arial, sans-serif" font-size="11">
+  <defs><marker id="a2" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#0f766e"/></marker></defs>
+  <rect x="10" y="20" width="170" height="128" rx="10" fill="#ecfeff" stroke="#0891b2"/>
+  <text x="95" y="40" text-anchor="middle" font-weight="800" fill="#0e7490">Receiver</text>
+  <text x="22" y="62" fill="#155e75">KeyGen → (ek, dk)</text>
+  <text x="22" y="84" fill="#155e75">ek: Â (as ρ) and t̂</text>
+  <text x="22" y="122" fill="#155e75">Decaps(dk, c) → K</text>
+  <rect x="460" y="20" width="170" height="128" rx="10" fill="#f0fdf4" stroke="#16a34a"/>
+  <text x="545" y="40" text-anchor="middle" font-weight="800" fill="#15803d">Sender</text>
+  <text x="472" y="72" fill="#166534">m random, (K, r) = G(m‖H(ek))</text>
+  <text x="472" y="94" fill="#166534">c = K-PKE.Encrypt(ek, m, r)</text>
+  <text x="472" y="128" fill="#166534">uses K</text>
+  <line x1="182" y1="78" x2="456" y2="78" stroke="#0f766e" stroke-width="2" marker-end="url(#a2)"/>
+  <text x="320" y="70" text-anchor="middle" fill="#0f766e" font-weight="700">ek (1,184 B for ML-KEM-768)</text>
+  <line x1="456" y1="112" x2="182" y2="112" stroke="#0f766e" stroke-width="2" marker-end="url(#a2)"/>
+  <text x="320" y="104" text-anchor="middle" fill="#0f766e" font-weight="700">c (1,088 B)</text>
+  <text x="320" y="140" text-anchor="middle" fill="#64748b">both now hold the same 32-byte K</text>
+</svg>
+<figcaption>Figure 3. A key-encapsulation exchange. Unlike Diffie–Hellman it is asymmetric: one side encapsulates, the other decapsulates.</figcaption>
+</figure>
+
+<h2><span class="num">21</span>ML-DSA (FIPS 204)<span class="badge b-adv">Advanced</span></h2>
+<p>ML-DSA (formerly CRYSTALS-Dilithium) is a lattice signature built with the <b>Fiat–Shamir with aborts</b> paradigm: an interactive identification protocol (commit, challenge, response) made non-interactive by hashing, with rejection sampling so the response leaks nothing about the secret.</p>
+<table class="t-teal">
+<tr><th>Set</th><th>\((k,\ell)\)</th><th>\(\eta\)</th><th>\(\tau\)</th><th>\(\beta=\tau\eta\)</th><th>\(\gamma_1\)</th><th>\(\gamma_2\)</th><th>\(\omega\)</th><th class="r">pk</th><th class="r">sk</th><th class="r">sig</th><th>Reps</th><th>Cat.</th></tr>
+<tr><td>ML-DSA-44</td><td>(4,4)</td><td>2</td><td>39</td><td>78</td><td>\(2^{17}\)</td><td>\((q{-}1)/88\)</td><td>80</td><td class="r">1,312</td><td class="r">2,560</td><td class="r">2,420</td><td>4.25</td><td>2</td></tr>
+<tr><td>ML-DSA-65</td><td>(6,5)</td><td>4</td><td>49</td><td>196</td><td>\(2^{19}\)</td><td>\((q{-}1)/32\)</td><td>55</td><td class="r">1,952</td><td class="r">4,032</td><td class="r">3,309</td><td>5.1</td><td>3</td></tr>
+<tr><td>ML-DSA-87</td><td>(8,7)</td><td>2</td><td>60</td><td>120</td><td>\(2^{19}\)</td><td>\((q{-}1)/32\)</td><td>75</td><td class="r">2,592</td><td class="r">4,896</td><td class="r">4,627</td><td>3.85</td><td>5</td></tr>
+</table>
+<p class="small">All sets: \(q = 8\,380\,417\), \(n=256\), \(d=13\) dropped bits of \(\mathbf{t}\). "Reps" is the expected number of loop iterations per signature. Sizes in bytes. \(H\) is SHAKE256 with the stated output length.</p>
+<h3>21.1 Key generation</h3>
+<div class="algo"><div class="name">ML-DSA.KeyGen(ξ)</div><ol>
+<li>\((\rho, \rho', K) \leftarrow H(\xi\,\|\,k\,\|\,\ell,\ 128)\) — 32, 64 and 32 bytes.</li>
+<li>\(\hat{\mathbf{A}} \leftarrow \mathrm{ExpandA}(\rho)\in\mathcal{R}_q^{k\times\ell}\); \(\ (\mathbf{s}_1,\mathbf{s}_2) \leftarrow \mathrm{ExpandS}(\rho')\) with coefficients in \([-\eta,\eta]\).</li>
+<li>\(\mathbf{t} \leftarrow \mathrm{NTT}^{-1}(\hat{\mathbf{A}}\circ\mathrm{NTT}(\mathbf{s}_1)) + \mathbf{s}_2\).</li>
+<li>\((\mathbf{t}_1,\mathbf{t}_0) \leftarrow \mathrm{Power2Round}(\mathbf{t}, d)\): \(\ \mathbf{t} = \mathbf{t}_1\cdot 2^d + \mathbf{t}_0\), \(\ \mathbf{t}_0 = \mathbf{t} \operatorname{mod}^{\pm} 2^d\).</li>
+<li>\(\mathsf{pk} \leftarrow (\rho, \mathbf{t}_1)\); \(\ tr \leftarrow H(\mathsf{pk}, 64)\); \(\ \mathsf{sk} \leftarrow (\rho, K, tr, \mathbf{s}_1, \mathbf{s}_2, \mathbf{t}_0)\).</li></ol></div>
+<p>Publishing only the high bits \(\mathbf{t}_1\) shrinks the public key by \(d=13\) bits per coefficient; the signer compensates with a short <b>hint</b>.</p>
+<h3>21.2 Decompose, HighBits and LowBits</h3>
+<p>With \(\alpha = 2\gamma_2\), every \(r\in\mathbb{Z}_q\) is written \(r = r_1\cdot\alpha + r_0\) with \(r_0 = r \operatorname{mod}^{\pm}\alpha\in(-\gamma_2,\gamma_2]\); in the edge case \(r - r_0 = q-1\) set \(r_1 = 0\) and \(r_0 \leftarrow r_0 - 1\). Then \(\mathrm{HighBits}(r) = r_1\) and \(\mathrm{LowBits}(r) = r_0\). The key property: if \(\|\mathbf{s}\|_\infty \le \beta\) and \(\|\mathrm{LowBits}(\mathbf{r})\|_\infty < \gamma_2 - \beta\), then</p>
+$$ \mathrm{HighBits}(\mathbf{r} + \mathbf{s}) = \mathrm{HighBits}(\mathbf{r}) . $$
+<h3>21.3 Signing and verification</h3>
+<div class="algo"><div class="name">ML-DSA.Sign(sk, M, ctx)</div><ol>
+<li>\(M' \leftarrow 0\,\|\,|ctx|\,\|\,ctx\,\|\,M\); \(\ \mu \leftarrow H(tr\,\|\,M', 64)\).</li>
+<li>\(\mathit{rnd}\xleftarrow{\$}\{0,1\}^{256}\) (hedged; all-zero for the deterministic variant); \(\ \rho'' \leftarrow H(K\,\|\,\mathit{rnd}\,\|\,\mu, 64)\); \(\kappa\leftarrow 0\).</li>
+<li><b>loop</b>: \(\mathbf{y} \leftarrow \mathrm{ExpandMask}(\rho'', \kappa)\) with coefficients in \((-\gamma_1, \gamma_1]\); \(\kappa \leftarrow \kappa + \ell\).</li>
+<li>\(\mathbf{w} \leftarrow \mathbf{A}\mathbf{y}\); \(\ \mathbf{w}_1 \leftarrow \mathrm{HighBits}(\mathbf{w})\).</li>
+<li>\(\tilde c \leftarrow H(\mu\,\|\,\mathrm{w1Encode}(\mathbf{w}_1), \lambda/4)\); \(\ c \leftarrow \mathrm{SampleInBall}(\tilde c)\) — exactly \(\tau\) coefficients \(\pm1\), the rest 0.</li>
+<li>\(\mathbf{z} \leftarrow \mathbf{y} + c\mathbf{s}_1\); \(\ \mathbf{r}_0 \leftarrow \mathrm{LowBits}(\mathbf{w} - c\mathbf{s}_2)\).</li>
+<li><b>reject and loop</b> if \(\|\mathbf{z}\|_\infty \ge \gamma_1 - \beta\) or \(\|\mathbf{r}_0\|_\infty \ge \gamma_2 - \beta\).</li>
+<li>\(\mathbf{h} \leftarrow \mathrm{MakeHint}(-c\mathbf{t}_0,\ \mathbf{w} - c\mathbf{s}_2 + c\mathbf{t}_0)\); <b>reject</b> if \(\|c\mathbf{t}_0\|_\infty \ge \gamma_2\) or \(\mathbf{h}\) has more than \(\omega\) ones.</li>
+<li>return \(\sigma = (\tilde c, \mathbf{z}, \mathbf{h})\).</li></ol></div>
+<div class="algo"><div class="name">ML-DSA.Verify(pk, M, σ, ctx)</div><ol>
+<li>Recompute \(\hat{\mathbf{A}}\), \(tr = H(\mathsf{pk},64)\), \(\mu\), and \(c = \mathrm{SampleInBall}(\tilde c)\).</li>
+<li>\(\mathbf{w}'_{\mathrm{approx}} \leftarrow \mathbf{A}\mathbf{z} - c\,\mathbf{t}_1\cdot 2^d\); \(\ \mathbf{w}'_1 \leftarrow \mathrm{UseHint}(\mathbf{h}, \mathbf{w}'_{\mathrm{approx}})\).</li>
+<li>accept iff \(\|\mathbf{z}\|_\infty < \gamma_1-\beta\), \(\ \mathbf{h}\) has at most \(\omega\) ones, and \(\tilde c = H(\mu\,\|\,\mathrm{w1Encode}(\mathbf{w}'_1), \lambda/4)\).</li></ol></div>
+<div class="callout mathbox"><span class="tag">Why verification works</span>
+<p>Using \(\mathbf{t} = \mathbf{A}\mathbf{s}_1 + \mathbf{s}_2\):</p>
+$$ \mathbf{A}\mathbf{z} - c\mathbf{t} = \mathbf{A}\mathbf{y} + c\mathbf{A}\mathbf{s}_1 - c\mathbf{A}\mathbf{s}_1 - c\mathbf{s}_2 = \mathbf{w} - c\mathbf{s}_2 . $$
+<p>Because \(\|c\mathbf{s}_2\|_\infty \le \tau\eta = \beta\) and the signer checked \(\|\mathrm{LowBits}(\mathbf{w}-c\mathbf{s}_2)\|_\infty < \gamma_2-\beta\), the property of §21.2 gives \(\mathrm{HighBits}(\mathbf{w} - c\mathbf{s}_2) = \mathrm{HighBits}(\mathbf{w}) = \mathbf{w}_1\). The verifier only knows \(\mathbf{t}_1\), so it computes \(\mathbf{A}\mathbf{z} - c\mathbf{t}_1 2^d = \mathbf{w} - c\mathbf{s}_2 + c\mathbf{t}_0\); the hint \(\mathbf{h}\) records exactly where adding \(c\mathbf{t}_0\) carried into the high bits, and \(\mathrm{UseHint}\) undoes it. So the verifier recomputes \(\mathbf{w}_1\), hence \(\tilde c\).</p></div>
+<p><b>Why reject?</b> \(\mathbf{z} = \mathbf{y} + c\mathbf{s}_1\) would otherwise be shifted toward \(c\mathbf{s}_1\) and, over many signatures, reveal \(\mathbf{s}_1\). Accepting only \(\mathbf{z}\) inside the box \(\|\mathbf{z}\|_\infty < \gamma_1-\beta\), which every possible shift can reach from inside \((-\gamma_1,\gamma_1]\), makes the output distribution of \(\mathbf{z}\) uniform on that box and independent of the secret. The acceptance probability per attempt is about</p>
+$$ \Pr[\text{accept}] \approx \left(1-\frac{\beta}{\gamma_1}\right)^{n\ell}\cdot\left(1-\frac{\beta}{\gamma_2}\right)^{nk} \approx e^{-n\beta(\ell/\gamma_1 + k/\gamma_2)} , $$
+<p>which gives the 4.25, 5.1 and 3.85 expected repetitions of the table. <b>Security</b>: strong unforgeability (SUF-CMA) in the quantum random-oracle model from Module-LWE (keys look random) and Module-SIS / SelfTargetMSIS (forging requires a short solution to \(\mathbf{A}\mathbf{z} - c\mathbf{t}_1 2^d \approx \cdots\)).</p>
+<figure>
+<svg width="640" height="120" viewBox="0 0 640 120" font-family="-apple-system, Helvetica Neue, Arial, sans-serif" font-size="10.5">
+  <defs><marker id="a3" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#6d28d9"/></marker></defs>
+  <g font-weight="700">
+    <rect x="8" y="40" width="96" height="40" rx="8" fill="#ede9fe" stroke="#7c3aed"/><text x="56" y="58" text-anchor="middle" fill="#5b21b6">sample y</text><text x="56" y="72" text-anchor="middle" fill="#5b21b6" font-weight="400">mask</text>
+    <rect x="122" y="40" width="96" height="40" rx="8" fill="#ede9fe" stroke="#7c3aed"/><text x="170" y="58" text-anchor="middle" fill="#5b21b6">w₁ = HighBits(Ay)</text><text x="170" y="72" text-anchor="middle" fill="#5b21b6" font-weight="400">commit</text>
+    <rect x="236" y="40" width="96" height="40" rx="8" fill="#ede9fe" stroke="#7c3aed"/><text x="284" y="58" text-anchor="middle" fill="#5b21b6">c = H(μ‖w₁)</text><text x="284" y="72" text-anchor="middle" fill="#5b21b6" font-weight="400">challenge</text>
+    <rect x="350" y="40" width="96" height="40" rx="8" fill="#ede9fe" stroke="#7c3aed"/><text x="398" y="58" text-anchor="middle" fill="#5b21b6">z = y + c·s₁</text><text x="398" y="72" text-anchor="middle" fill="#5b21b6" font-weight="400">response</text>
+    <rect x="464" y="36" width="80" height="48" rx="8" fill="#fef3c7" stroke="#d97706"/><text x="504" y="56" text-anchor="middle" fill="#92400e">bounds ok?</text><text x="504" y="72" text-anchor="middle" fill="#92400e" font-weight="400">‖z‖, LowBits, h</text>
+    <rect x="562" y="40" width="70" height="40" rx="8" fill="#dcfce7" stroke="#16a34a"/><text x="597" y="64" text-anchor="middle" fill="#166534">σ = (c̃, z, h)</text>
+  </g>
+  <line x1="104" y1="60" x2="120" y2="60" stroke="#6d28d9" stroke-width="2" marker-end="url(#a3)"/>
+  <line x1="218" y1="60" x2="234" y2="60" stroke="#6d28d9" stroke-width="2" marker-end="url(#a3)"/>
+  <line x1="332" y1="60" x2="348" y2="60" stroke="#6d28d9" stroke-width="2" marker-end="url(#a3)"/>
+  <line x1="446" y1="60" x2="462" y2="60" stroke="#6d28d9" stroke-width="2" marker-end="url(#a3)"/>
+  <line x1="544" y1="60" x2="560" y2="60" stroke="#16a34a" stroke-width="2" marker-end="url(#a3)"/>
+  <path d="M504 84 C 504 112, 56 112, 56 84" stroke="#e11d48" stroke-width="2" fill="none" marker-end="url(#a3)"/>
+  <text x="280" y="110" text-anchor="middle" fill="#be123c" font-weight="700">no: reject and try a new y (≈ 4–5 times on average)</text>
+</svg>
+<figcaption>Figure 4. ML-DSA signing as Fiat–Shamir with aborts.</figcaption>
+</figure>
+
+<h2><span class="num">22</span>SLH-DSA (FIPS 205): hash-based signatures<span class="badge b-adv">Advanced</span></h2>
+<p>SLH-DSA (formerly SPHINCS+) depends on nothing but a hash function: its security reduces to standard properties (second-preimage and PRF security) of SHA-2 or SHAKE. It is the conservative choice when you do not want to bet on lattices, at the cost of large or slow signatures.</p>
+<h3>22.1 One-time signatures: WOTS+</h3>
+<p>Fix a chain function \(c^0(x)=x\), \(c^{i}(x) = F(\mathrm{ADRS}_i, c^{i-1}(x))\), where \(F\) is a keyed hash bound to a unique address. A secret key is \(\ell\) random strings \(sk_1..sk_\ell\); the public key is the chain ends \(pk_i = c^{w-1}(sk_i)\). To sign, write the message digest in base \(w\) (\(w=16\)): digits \(m_1..m_{\ell_1}\in[0,w-1]\), followed by the base-\(w\) digits of the checksum</p>
+$$ C = \sum_{i=1}^{\ell_1} (w-1-m_i), $$
+<p>and publish \(\sigma_i = c^{m_i}(sk_i)\). The verifier completes each chain: \(pk_i \stackrel{?}{=} c^{\,w-1-m_i}(\sigma_i)\). The checksum blocks forgeries: raising any message digit lowers the checksum, which would require inverting the hash chain.</p>
+<figure>
+<svg width="600" height="74" viewBox="0 0 600 74" font-family="-apple-system, Helvetica Neue, Arial, sans-serif" font-size="11">
+  <defs><marker id="a4" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#0d9488"/></marker></defs>
+  <g font-weight="700">
+  <rect x="6" y="20" width="62" height="30" rx="7" fill="#fee2e2" stroke="#e11d48"/><text x="37" y="40" text-anchor="middle" fill="#9f1239">skᵢ</text>
+  <rect x="104" y="20" width="62" height="30" rx="7" fill="#f1f5f9" stroke="#94a3b8"/><text x="135" y="40" text-anchor="middle">c¹</text>
+  <rect x="202" y="20" width="62" height="30" rx="7" fill="#f1f5f9" stroke="#94a3b8"/><text x="233" y="40" text-anchor="middle">c²</text>
+  <rect x="300" y="20" width="62" height="30" rx="7" fill="#fef3c7" stroke="#d97706"/><text x="331" y="40" text-anchor="middle" fill="#92400e">σᵢ = c^mᵢ</text>
+  <rect x="398" y="20" width="62" height="30" rx="7" fill="#f1f5f9" stroke="#94a3b8"/><text x="429" y="40" text-anchor="middle">…</text>
+  <rect x="496" y="20" width="94" height="30" rx="7" fill="#dcfce7" stroke="#16a34a"/><text x="543" y="40" text-anchor="middle" fill="#166534">pkᵢ = c^(w−1)</text></g>
+  <g stroke="#0d9488" stroke-width="2"><line x1="68" y1="35" x2="102" y2="35" marker-end="url(#a4)"/><line x1="166" y1="35" x2="200" y2="35" marker-end="url(#a4)"/><line x1="264" y1="35" x2="298" y2="35" marker-end="url(#a4)"/><line x1="362" y1="35" x2="396" y2="35" marker-end="url(#a4)"/><line x1="460" y1="35" x2="494" y2="35" marker-end="url(#a4)"/></g>
+  <text x="300" y="68" text-anchor="middle" fill="#64748b">F applied once per step; anyone can walk forward, nobody can walk back</text>
+</svg>
+<figcaption>Figure 5. One WOTS+ hash chain with \(w = 16\) positions.</figcaption>
+</figure>
+<h3>22.2 Few-time signatures and the hypertree</h3>
+<p>A WOTS+ key signs once. SLH-DSA builds a <b>hypertree</b>: \(d\) layers of Merkle trees of height \(h' = h/d\), each leaf a WOTS+ key that signs the root of the tree below, giving \(2^{h}\) bottom leaves. The bottom leaves sign the message with <b>FORS</b> (forest of random subsets): \(k\) Merkle trees of height \(a\), where the digest selects one leaf per tree. The leaf index is chosen pseudorandomly from the message, so the scheme is stateless: no counter to keep, unlike the stateful XMSS and LMS (SP 800-208). A Merkle authentication path proves a leaf belongs to a root with \(h'\) hashes: \(\mathrm{node}_{j+1} = H(\mathrm{node}_j \,\|\, \mathrm{sibling}_j)\) in the right order.</p>
+<table class="t-teal">
+<tr><th>Set</th><th>\(n\)</th><th>\(h\)</th><th>\(d\)</th><th>\(a\)</th><th>\(k\)</th><th>\(\log w\)</th><th class="r">pk (B)</th><th class="r">sig (B)</th><th>Speed</th></tr>
+<tr><td>SLH-DSA-128s</td><td>16</td><td>63</td><td>7</td><td>12</td><td>14</td><td>4</td><td class="r">32</td><td class="r">7,856</td><td>small, slow signing</td></tr>
+<tr><td>SLH-DSA-128f</td><td>16</td><td>66</td><td>22</td><td>6</td><td>33</td><td>4</td><td class="r">32</td><td class="r">17,088</td><td>fast signing</td></tr>
+<tr><td>SLH-DSA-192s / f</td><td>24</td><td>63 / 66</td><td>7 / 22</td><td>14 / 8</td><td>17 / 33</td><td>4</td><td class="r">48</td><td class="r">16,224 / 35,664</td><td></td></tr>
+<tr><td>SLH-DSA-256s / f</td><td>32</td><td>64 / 68</td><td>8 / 17</td><td>14 / 9</td><td>22 / 35</td><td>4</td><td class="r">64</td><td class="r">29,792 / 49,856</td><td></td></tr>
+</table>
+
+<h2><span class="num">23</span>FN-DSA, HQC and the wider landscape<span class="badge b-inter">Intermediate</span></h2>
+<ul>
+<li><b>FN-DSA (Falcon, FIPS 206, in draft)</b>: hash-and-sign over NTRU lattices using GPV trapdoor sampling with fast Fourier sampling. Signatures are small (about 666 bytes for Falcon-512, public key 897 bytes), but signing needs careful floating-point Gaussian sampling that is hard to make constant time. Good for certificates where size matters most.</li>
+<li><b>HQC</b>: a code-based KEM (quasi-cyclic codes, Hamming metric) selected by NIST in March 2025 as a backup to ML-KEM with a different hardness assumption.</li>
+<li><b>Classic McEliece</b>: decades-old code-based KEM with tiny ciphertexts and very large public keys (hundreds of kilobytes to over a megabyte); standardised by ISO, useful for long-lived static keys.</li>
+<li><b>Broken candidates</b>: SIKE (isogenies) fell to a classical attack in 2022 and Rainbow (multivariate) in 2022: a reminder to deploy hybrids.</li>
+</ul>
+</section>
+
+<!-- ======================================================================= PART IV -->
+<div class="part p4"><div class="no">Part VII</div><div class="title">Hybrids and protocols</div>
+<div class="what">How to combine post-quantum and classical algorithms so that you lose nothing, and how TLS 1.3, certificates, SSH and messaging do it today.</div></div>
+
+<section class="s4">
+<h2><span class="num">24</span>Hybrid KEMs and combiners<span class="badge b-adv">Advanced</span></h2>
+<p>A hybrid KEM runs two KEMs (one post-quantum, one classical) and combines their shared secrets. The goal: the result is IND-CCA secure if <b>either</b> component is. Naïve XOR \(K = K_1\oplus K_2\) does not achieve this against active attackers; a hash-based combiner over the secrets <i>and the ciphertexts</i> does:</p>
+$$ K = \mathrm{KDF}\big(K_1 \,\|\, K_2 \,\|\, c_1 \,\|\, c_2 \,\|\, \mathit{context}\big) . $$
+<p>Including the ciphertexts binds the key to the exact transcript, so an attacker cannot reuse one component's ciphertext in another session. If the KDF is modelled as a <b>dual-PRF</b> (a PRF in either of its two key inputs), the combination inherits the security of the stronger component.</p>
+<h3>24.1 X-Wing</h3>
+<p>X-Wing (Barbosa et al., 2024) is a carefully minimised hybrid of ML-KEM-768 and X25519:</p>
+$$ \mathit{ss} = \mathrm{SHA3\text{-}256}\big(\mathit{XWingLabel} \,\|\, \mathit{ss}_M \,\|\, \mathit{ss}_X \,\|\, \mathit{ct}_X \,\|\, \mathit{pk}_X\big), $$
+<p class="small" style="text-align:center">where <i>XWingLabel</i> is the six-byte ASCII string <code>\.//^\</code> (a drawing of the X-Wing).</p>
+<p>It omits the ML-KEM ciphertext and public key from the hash. That is sound because ML-KEM is <i>ciphertext-binding</i>: its shared key already depends on the full ciphertext (through \(G\) and the implicit-rejection key \(J(z\|c)\)) and on \(H(\mathsf{ek})\). The X25519 part, which has no such binding, is hashed together with its ciphertext (the ephemeral public key) and the recipient's public key. Result: one SHA3-256 call, about 1,100 bytes of ciphertext, and IND-CCA security if either ML-KEM-768 or X25519 holds.</p>
+<h3>24.2 Concatenation inside TLS</h3>
+<p>TLS 1.3 needs no new combiner: the two shared secrets are concatenated and fed into the existing key schedule, whose <code>HKDF-Extract</code> acts as the dual-PRF:</p>
+$$ \mathit{ss} = \mathit{ss}_{\mathrm{ML\text{-}KEM}} \,\|\, \mathit{ss}_{\mathrm{X25519}},\qquad \mathit{HandshakeSecret} = \mathrm{HKDF\text{-}Extract}\big(\mathrm{Derive\text{-}Secret}(\mathit{EarlySecret}, \texttt{"derived"}, \texttt{""}),\ \mathit{ss}\big) . $$
+<p>The transcript hash that every later key depends on already covers both key shares, so the binding comes for free.</p>
+
+<h2><span class="num">25</span>TLS 1.3 with X25519MLKEM768<span class="badge b-inter">Intermediate</span></h2>
+<p>The named group <code>X25519MLKEM768</code> (codepoint <code>0x11EC</code>) is the post-quantum hybrid deployed by default in Chrome, Edge, Firefox and Safari, by Cloudflare and other large servers, and by OpenSSL 3.5 and later. In the ClientHello the client sends an ML-KEM-768 encapsulation key and an X25519 public key; the server answers with an ML-KEM ciphertext and its own X25519 key.</p>
+<figure>
+<svg width="640" height="150" viewBox="0 0 640 150" font-family="-apple-system, Helvetica Neue, Arial, sans-serif" font-size="11">
+  <text x="10" y="24" font-weight="800" fill="#c2410c">ClientHello key_share (1,216 bytes)</text>
+  <rect x="10" y="32" width="520" height="26" rx="5" fill="#ffedd5" stroke="#ea580c"/><text x="20" y="50" fill="#9a3412" font-weight="700">ML-KEM-768 encapsulation key · 1,184 B</text>
+  <rect x="530" y="32" width="100" height="26" rx="5" fill="#e0f2fe" stroke="#0284c7"/><text x="540" y="50" fill="#075985" font-weight="700">X25519 · 32 B</text>
+  <text x="10" y="82" font-weight="800" fill="#c2410c">ServerHello key_share (1,120 bytes)</text>
+  <rect x="10" y="90" width="478" height="26" rx="5" fill="#ffedd5" stroke="#ea580c"/><text x="20" y="108" fill="#9a3412" font-weight="700">ML-KEM-768 ciphertext · 1,088 B</text>
+  <rect x="488" y="90" width="100" height="26" rx="5" fill="#e0f2fe" stroke="#0284c7"/><text x="498" y="108" fill="#075985" font-weight="700">X25519 · 32 B</text>
+  <text x="10" y="140" fill="#334155">shared secret = ss_ML-KEM (32 B) ‖ ss_X25519 (32 B) → HKDF-Extract → handshake and traffic keys</text>
+</svg>
+<figcaption>Figure 6. Key shares of the X25519MLKEM768 hybrid group. The ML-KEM part comes first in both shares and in the secret.</figcaption>
+</figure>
+<div class="callout eng"><span class="tag">Engineering notes</span>
+<p><b>Packet size.</b> A ClientHello of about 1.3–1.8 KB no longer fits one TCP segment of some paths; a few middleboxes that assumed single-packet ClientHellos broke during early deployment. Test through your load balancers, WAFs and proxies.</p>
+<p><b>Verify what you negotiate.</b> With OpenSSL 3.5+: <code>openssl s_client -connect host:443 -groups X25519MLKEM768:X25519 -brief</code> prints <code>Negotiated TLS1.3 group: X25519MLKEM768</code>. Part IX turns this into an automated check.</p>
+<p><b>Only the key exchange is post-quantum.</b> The server certificate is still signed with RSA or ECDSA. That stops harvest-now-decrypt-later, but an attacker with a quantum computer <i>at connection time</i> could still impersonate a server, until post-quantum certificates arrive.</p></div>
+
+<h2><span class="num">26</span>Hybrid signatures, certificates, SSH and messaging<span class="badge b-inter">Intermediate</span></h2>
+<p><b>Hybrid (composite) signatures</b> are an AND-composition: \(\sigma = (\sigma_{\mathrm{PQ}}, \sigma_{\mathrm{classical}})\) over the same domain-separated message, and verification requires <i>both</i>. Forging requires breaking both schemes. Two subtleties: sign a message that names the composite algorithm (so a composite signature cannot be stripped down to a valid single signature, <i>non-separability</i>), and use a fresh context string per purpose. The IETF LAMPS working group specifies composite ML-DSA certificates on this pattern; pure ML-DSA certificates in the Web PKI are still being standardised, and ML-DSA's 1,952-byte keys and 3,309-byte signatures add several kilobytes to every certificate chain.</p>
+<p><b>SSH.</b> OpenSSH made the hybrid <code>sntrup761x25519-sha512</code> the default key exchange in version 9.0 (2022) and switched the default to <code>mlkem768x25519-sha256</code> in 10.0 (2025).</p>
+<p><b>Messaging.</b> Signal added PQXDH (an ML-KEM-based extension of its X3DH handshake) in 2023 and a post-quantum ratchet in 2025; Apple's iMessage PQ3 (2024) re-keys with ML-KEM periodically. These protocols show the pattern: hybrid key establishment first, signatures later.</p>
+</section>
+
+<!-- ======================================================================= PART V -->
+<div class="part p5"><div class="no">Part VIII</div><div class="title">Engineering it</div>
+<div class="what">The failure modes that matter in practice, real measured costs, and a step-by-step migration plan.</div></div>
+
+<section class="s5">
+<h2><span class="num">27</span>Implementation pitfalls and side channels<span class="badge b-inter">Intermediate</span></h2>
+<table class="t-rose">
+<tr><th style="width:26%">Pitfall</th><th>What goes wrong</th><th style="width:34%">Do this</th></tr>
+<tr><td>Secret-dependent timing</td><td>KyberSlash (2023–24): several ML-KEM libraries divided a secret-dependent value by \(q\) in compression; the division instruction's variable latency leaked the key over the network.</td><td>Use reduction by multiplication and shifts (§18.3); test with constant-time tooling (e.g. dudect, ctgrind, valgrind memcheck on secrets).</td></tr>
+<tr><td>Explicit rejection</td><td>Returning an error, or taking a different path, when the re-encryption check fails turns ML-KEM back into an IND-CPA scheme and enables key recovery.</td><td>Always return \(K'\) or \(\bar K\) selected with a constant-time conditional move.</td></tr>
+<tr><td>Unvalidated keys</td><td>Coefficients \(\ge q\) in an encapsulation key, or a mismatched \(H(\mathsf{ek})\) in a stored decapsulation key.</td><td>Apply FIPS 203's input checks on import.</td></tr>
+<tr><td>Bad randomness</td><td>ML-KEM's \(d,z,m\) and ML-DSA's \(\xi\), \(\mathit{rnd}\) need a cryptographic RNG; a repeated \(m\) repeats a shared key.</td><td>Use the OS CSPRNG (<code>getrandom</code>, <code>SecRandomCopyBytes</code>); never seed from time.</td></tr>
+<tr><td>Fault attacks on signing</td><td>A glitched ML-DSA signature (wrong \(\mathbf{z}\)) can leak \(\mathbf{s}_1\), as with deterministic ECDSA.</td><td>Use hedged signing (random \(\mathit{rnd}\)); verify before release in high-assurance hardware.</td></tr>
+<tr><td>Leaking rejected attempts</td><td>Exposing intermediate \(\mathbf{y}\) or \(\mathbf{z}\) of rejected ML-DSA iterations leaks the secret.</td><td>Keep rejected iterations entirely internal; zeroise.</td></tr>
+<tr><td>Key and secret hygiene</td><td>Secret keys left in memory or logs; seeds written in clear.</td><td>Zeroise buffers, store keys in a keychain/HSM or encrypted at rest, never log key material.</td></tr>
+<tr><td>Rolling your own</td><td>Subtle encoding and domain-separation mistakes.</td><td>Use a vetted library (OpenSSL 3.5+, BoringSSL, AWS-LC, liboqs, PyCA cryptography 48+) and validate against NIST ACVP test vectors.</td></tr>
+</table>
+
+<h2><span class="num">28</span>Performance and sizes, measured<span class="badge b-basic">Basic</span></h2>
+<p>Measured on an Apple M1 Pro with PyCA <code>cryptography</code> 50.0.2 (OpenSSL-backed) through Python, median of 200 runs; figures include Python call overhead, so native code is faster still. The point is the order of magnitude: post-quantum key exchange costs microseconds, signatures well under a millisecond.</p>
+<table class="t-rose">
+<tr><th>Algorithm</th><th class="r">KeyGen (µs)</th><th class="r">Encaps / Sign (µs)</th><th class="r">Decaps / Verify (µs)</th><th class="r">Public key (B)</th><th class="r">Ciphertext / Signature (B)</th></tr>
+<tr><td>ML-KEM-768</td><td class="r">62.5</td><td class="r">14.9</td><td class="r">22.3</td><td class="r">1,184</td><td class="r">1,088</td></tr>
+<tr><td>ML-KEM-1024</td><td class="r">88.8</td><td class="r">21.2</td><td class="r">29.6</td><td class="r">1,568</td><td class="r">1,568</td></tr>
+<tr><td>X25519 (classical)</td><td class="r">28.8</td><td class="r">29.6</td><td class="r">29.6</td><td class="r">32</td><td class="r">32</td></tr>
+<tr><td>ML-DSA-44</td><td class="r">68.5</td><td class="r">333.4</td><td class="r">74.8</td><td class="r">1,312</td><td class="r">2,420</td></tr>
+<tr><td>ML-DSA-65</td><td class="r">127.1</td><td class="r">508.0</td><td class="r">108.7</td><td class="r">1,952</td><td class="r">3,309</td></tr>
+<tr><td>ML-DSA-87</td><td class="r">176.9</td><td class="r">595.4</td><td class="r">182.4</td><td class="r">2,592</td><td class="r">4,627</td></tr>
+<tr><td>Ed25519 (classical)</td><td class="r">—</td><td class="r">29.1</td><td class="r">85.7</td><td class="r">32</td><td class="r">64</td></tr>
+<tr><td>AES-256-GCM, 1 KiB</td><td class="r">—</td><td class="r">0.8</td><td class="r">—</td><td class="r">—</td><td class="r">+16 (tag)</td></tr>
+</table>
+<div class="callout key"><span class="tag">Reading the numbers</span><p>ML-KEM is as fast as X25519 or faster; its cost is <b>bandwidth</b> (about 2.3 KB extra per TLS handshake). ML-DSA signing is about 17 times slower than Ed25519 but still around half a millisecond; its cost is <b>size</b>: a signature is 52 times larger. Design for bytes, not CPU.</p></div>
+
+<h2><span class="num">29</span>A migration playbook<span class="badge b-basic">Basic</span></h2>
+<ol>
+<li><b>Inventory.</b> List every place public-key cryptography is used: TLS endpoints and clients, VPNs, SSH, code signing, document signing, JWT/OAuth tokens, database and backup encryption, HSM keys, third-party APIs. Record algorithm, key size, library, owner and data shelf life (a cryptographic bill of materials).</li>
+<li><b>Prioritise with Mosca.</b> Long-lived confidential data in transit comes first (harvest-now-decrypt-later); then long-lived signatures (firmware, software updates, roots of trust); short-lived authentication last.</li>
+<li><b>Turn on hybrid key exchange.</b> Upgrade TLS stacks to versions that offer <code>X25519MLKEM768</code> and SSH to <code>mlkem768x25519-sha256</code>; verify the negotiated group in monitoring.</li>
+<li><b>Build crypto-agility.</b> Algorithm identifiers in every stored artefact (envelopes, signatures, keys), versioned formats, configuration rather than code for algorithm choice, and the ability to re-encrypt and re-sign.</li>
+<li><b>Protect data at rest with hybrid envelopes.</b> Wrap data keys with a hybrid KEM; keep AES-256 for bulk data.</li>
+<li><b>Sign what you ship.</b> Move release, firmware and update signing to ML-DSA (or SLH-DSA for maximal conservatism), hybrid with the current scheme during transition.</li>
+<li><b>Test.</b> Known-answer tests and NIST ACVP vectors; interoperability between libraries; failure injection (tampered ciphertexts and signatures must fail); performance and MTU tests.</li>
+<li><b>Monitor and iterate.</b> Alert on downgrade to classical groups; track standards (FIPS 206, PQ certificates) and library updates.</li>
+</ol>
+</section>
+
+<!-- ======================================================================= PART IX -->
+<div class="part p6"><div class="no">Part IX</div><div class="title">A pragmatic implementation: the pqsec toolkit</div>
+<div class="what">Everything above, applied to an ordinary application in about 450 lines of readable Python: sealed secrets, signed releases, a tamper-evident log and an automated transport check. The complete, tested code is printed here and published with this paper.</div></div>
+
+<section class="s6">
+<h2><span class="num">30</span>What to protect, and with what<span class="badge b-inter">Intermediate</span></h2>
+<p>Take a typical web application: users reach it through a CDN or reverse proxy, it stores API tokens and database passwords, it calls third-party APIs, and new versions are deployed every week. Post-quantum protection belongs at four points:</p>
+<figure>
+<svg width="640" height="210" viewBox="0 0 640 210" font-family="-apple-system, Helvetica Neue, Arial, sans-serif" font-size="10.5">
+  <defs><marker id="a5" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#0f766e"/></marker></defs>
+  <rect x="8" y="70" width="92" height="50" rx="9" fill="#e0f2fe" stroke="#0284c7"/><text x="54" y="92" text-anchor="middle" font-weight="800" fill="#075985">Browser</text><text x="54" y="108" text-anchor="middle" fill="#075985">user</text>
+  <rect x="140" y="70" width="104" height="50" rx="9" fill="#ffedd5" stroke="#ea580c"/><text x="192" y="92" text-anchor="middle" font-weight="800" fill="#9a3412">CDN / proxy</text><text x="192" y="108" text-anchor="middle" fill="#9a3412">TLS edge</text>
+  <rect x="286" y="20" width="236" height="156" rx="12" fill="#f0fdf4" stroke="#16a34a"/>
+  <text x="404" y="40" text-anchor="middle" font-weight="800" fill="#166534">Application server</text>
+  <rect x="300" y="52" width="100" height="44" rx="8" fill="#fff" stroke="#16a34a"/><text x="350" y="70" text-anchor="middle" font-weight="700" fill="#15803d">① vault</text><text x="350" y="86" text-anchor="middle" fill="#166534">ML-KEM + X25519</text>
+  <rect x="408" y="52" width="100" height="44" rx="8" fill="#fff" stroke="#16a34a"/><text x="458" y="70" text-anchor="middle" font-weight="700" fill="#15803d">② release check</text><text x="458" y="86" text-anchor="middle" fill="#166534">ML-DSA + Ed25519</text>
+  <rect x="300" y="106" width="100" height="44" rx="8" fill="#fff" stroke="#16a34a"/><text x="350" y="124" text-anchor="middle" font-weight="700" fill="#15803d">③ audit log</text><text x="350" y="140" text-anchor="middle" fill="#166534">SHA3 chain</text>
+  <rect x="408" y="106" width="100" height="44" rx="8" fill="#fff" stroke="#16a34a"/><text x="458" y="124" text-anchor="middle" font-weight="700" fill="#15803d">keys (0700)</text><text x="458" y="140" text-anchor="middle" fill="#166534">~/.pqsec/keys</text>
+  <rect x="560" y="70" width="74" height="50" rx="9" fill="#fce7f3" stroke="#db2777"/><text x="597" y="92" text-anchor="middle" font-weight="800" fill="#9d174d">Third-party</text><text x="597" y="108" text-anchor="middle" fill="#9d174d">APIs</text>
+  <g stroke="#0f766e" stroke-width="2"><line x1="100" y1="95" x2="138" y2="95" marker-end="url(#a5)"/><line x1="244" y1="95" x2="284" y2="95" marker-end="url(#a5)"/><line x1="522" y1="95" x2="558" y2="95" marker-end="url(#a5)"/></g>
+  <text x="119" y="196" text-anchor="middle" fill="#0f766e" font-weight="700">④ TLS 1.3</text><text x="119" y="208" text-anchor="middle" fill="#0f766e">X25519MLKEM768</text>
+  <text x="540" y="196" text-anchor="middle" fill="#0f766e" font-weight="700">④ TLS 1.3</text><text x="540" y="208" text-anchor="middle" fill="#0f766e">X25519MLKEM768</text>
+</svg>
+<figcaption>Figure 7. Where post-quantum cryptography sits in an application.</figcaption>
+</figure>
+<table class="t-green">
+<tr><th style="width:6%">#</th><th style="width:22%">Risk</th><th style="width:30%">Protection</th><th style="width:20%">Module</th><th>Standards used</th></tr>
+<tr><td>①</td><td>A stolen backup, disk image or config file exposes API tokens and passwords, now or after quantum computers.</td><td>Seal each secret in a hybrid envelope.</td><td><code>pqsec/vault.py</code></td><td>ML-KEM-768 + X25519, SHA3-256, AES-256-GCM</td></tr>
+<tr><td>②</td><td>Code is changed on the server after it was reviewed and deployed.</td><td>Sign every file of a release; verify at start-up.</td><td><code>pqsec/signing.py</code>, <code>release.py</code></td><td>ML-DSA-65 + Ed25519, SHA3-256/512</td></tr>
+<tr><td>③</td><td>An intruder edits the logs to hide what they did.</td><td>A hash-chained log with signed checkpoints.</td><td><code>pqsec/auditlog.py</code></td><td>SHA3-256, ML-DSA-65 + Ed25519</td></tr>
+<tr><td>④</td><td>Traffic is recorded today and decrypted later; a silent downgrade to classical key exchange.</td><td>Use a TLS stack with X25519MLKEM768 and check it automatically.</td><td><code>pqsec/tlscheck.py</code></td><td>TLS 1.3 hybrid group</td></tr>
+</table>
+<p>Install and try it:</p>
+<pre class="out">git clone https://github.com/aisemanticexpert/post-quantum-security
+cd post-quantum-security
+python -m venv .venv &amp;&amp; . .venv/bin/activate &amp;&amp; pip install -r requirements.txt
+python -m unittest discover -s tests          # 13 tests
+python -m pqsec init                          # make the keys
+echo -n "my-api-token" | python -m pqsec seal payments-token &gt; token.sealed.json
+python -m pqsec unseal payments-token &lt; token.sealed.json
+python -m pqsec sign-tree ./my-app &amp;&amp; python -m pqsec verify-tree ./my-app
+python -m pqsec tls-check www.cloudflare.com www.google.com</pre>
+
+<h3>30.1 ① The vault: sealed secrets</h3>
+<p><code>seal(data, label)</code> follows X-Wing's construction (§24.1):</p>
+<div class="algo"><div class="name">seal(data, label)</div><ol>
+<li>Load the vault key: an ML-KEM-768 seed (64 bytes) and an X25519 private key; \(\mathit{kid} = \mathrm{SHA3\text{-}256}(\mathit{pk}_M\|\mathit{pk}_X)\) truncated to 8 bytes.</li>
+<li>\((\mathit{ss}_M, \mathit{ct}_M) \leftarrow \mathrm{ML\text{-}KEM.Encaps}(\mathit{pk}_M)\); ephemeral \(e \xleftarrow{\$}\) X25519, \(\mathit{ct}_X = e\cdot G\), \(\mathit{ss}_X = e\cdot \mathit{pk}_X\).</li>
+<li>\(K = \mathrm{SHA3\text{-}256}(\mathit{label}_{\mathrm{XWing}}\,\|\,\mathit{ss}_M\,\|\,\mathit{ss}_X\,\|\,\mathit{ct}_X\,\|\,\mathit{pk}_X)\).</li>
+<li>\(\mathit{nonce}\xleftarrow{\$}\{0,1\}^{96}\); \(\ C = \mathrm{AES\text{-}256\text{-}GCM}_K(\mathit{nonce}, \mathit{data}, \mathit{AAD})\) with \(\mathit{AAD} = \texttt{"pqsec-v1|"}\,\|\,\mathit{label}\,\|\,\texttt{"|"}\,\|\,\mathit{kid}\).</li>
+<li>Envelope: <code>{pqsec: 1, alg, kid, label, ct_mlkem (1,088 B), ct_x25519 (32 B), nonce, data}</code>, about 1.7 KB in JSON.</li></ol></div>
+<p>Each seal uses a fresh encapsulation, so every envelope has its own AES key. The label in the AAD binds an envelope to its use: a sealed database password cannot be opened as anything else. A changed byte anywhere (either half of the KEM, the nonce or the data) makes AES-GCM's tag check fail. The construction follows X-Wing's inputs; it is not claimed to be byte-compatible with the X-Wing specification.</p>
+<!--CODE:pqsec/vault.py-->
+
+<h3>30.2 ② Hybrid signatures and signed releases</h3>
+<p>A signature is the pair (ML-DSA-65, Ed25519) over one domain-separated message; verification requires both. A release is a list of every file's SHA3-256, signed:</p>
+$$ \mathcal{M} = \big[(p_i,\ \mathrm{SHA3\text{-}256}(\mathrm{file}_{p_i}))\big]_{i},\qquad m = \texttt{"pqsec-sig-v1|release|"}\,\|\,\mathrm{SHA3\text{-}512}\big(\mathrm{canon}(\mathcal{M})\big), $$
+$$ \sigma = \big(\mathrm{ML\text{-}DSA\text{-}65.Sign}(\mathit{sk}_1, m),\ \mathrm{Ed25519.Sign}(\mathit{sk}_2, m)\big),\qquad \mathrm{Verify} = \mathrm{Verify}_{\mathrm{ML\text{-}DSA}} \wedge \mathrm{Verify}_{\mathrm{Ed25519}} . $$
+<p>The purpose string inside \(m\) gives domain separation: a log-checkpoint signature can never be passed off as a release signature, and the two purposes use different keys. In production, sign on the build machine and give servers only the public key (<code>release.sign.pub.json</code>).</p>
+<!--CODE:pqsec/signing.py-->
+<!--CODE:pqsec/release.py-->
+
+<h3>30.3 ③ The tamper-evident log</h3>
+<p>Security events (sign-ins, failures, password and role changes, refused requests, server starts) are appended as a hash chain:</p>
+$$ h_0 = 0^{256},\qquad h_i = \mathrm{SHA3\text{-}256}\big(\mathrm{canon}(\{n{=}i,\ t,\ \mathit{event},\ \mathit{fields},\ \mathit{prev}{=}h_{i-1}\})\big). $$
+<p>Every \(N\)-th line (50 by default) also carries a hybrid signature of \(h_i\). A line edited, removed, inserted or reordered breaks the chain at that exact line; rewriting the whole chain requires the signing key. Never write passwords or keys into the log: only who did what, when, from where.</p>
+<!--CODE:pqsec/auditlog.py-->
+
+<h3>30.4 ④ Transport check</h3>
+<p><code>tlscheck.tls_group(host)</code> runs one OpenSSL 3.5+ handshake offering <code>X25519MLKEM768:X25519</code> and reports the negotiated group. Run it in every deployment and in monitoring, and alert when a host that used to negotiate the hybrid falls back to plain X25519.</p>
+
+<h3>30.5 Keys, rollout and honest limits</h3>
+<table class="t-green">
+<tr><th style="width:26%">Key file (mode 0600)</th><th style="width:30%">Contents</th><th>Who needs it</th></tr>
+<tr><td><code>vault.key.json</code></td><td>ML-KEM-768 seed, X25519 key</td><td>Only the process that opens secrets</td></tr>
+<tr><td><code>release.sign.key.json</code></td><td>ML-DSA-65 seed, Ed25519 key</td><td>Only the build or deploy machine; servers get <code>release.sign.pub.json</code></td></tr>
+<tr><td><code>audit.sign.key.json</code></td><td>ML-DSA-65 seed, Ed25519 key</td><td>The process that writes the log</td></tr>
+</table>
+<ul>
+<li><b>Storage.</b> <code>~/.pqsec/keys</code> or <code>$PQSEC_KEY_DIR</code>, folder mode 0700; seeds, not expanded keys (64 and 32 bytes). Back the folder up offline: without the vault key a sealed secret cannot be opened.</li>
+<li><b>Rollout without downtime.</b> Make readers accept both the old plain format and the sealed one first; switch writers to sealing only after every reader has been upgraded. The <code>"alg"</code> and <code>"pqsec"</code> version fields in every structure make the next migration possible.</li>
+<li><b>Limits.</b> If the keys sit on the same machine as the data, this defeats stolen copies (backups, volumes, disk images) and after-the-fact tampering, not an attacker who already controls the account that runs the application. The next step is the operating system's keychain, a cloud KMS or an HSM. Website certificates remain classical until public CAs issue post-quantum ones.</li>
+<li><b>Status.</b> A teaching and reference implementation on a vetted library (PyCA <code>cryptography</code>); it has not had an independent security audit.</li>
+</ul>
+</section>
+
+<!-- ======================================================================= PART X -->
+<div class="part px"><div class="no">Part X</div><div class="title">Hands-on labs: build it in Python</div>
+<div class="what">Eight labs that turn every part of this paper into running code. Labs 1 to 5 and 7 need only Python 3.9+; Labs 6 and 8 need <code>pip install "cryptography>=50"</code>. Each listing is the tested file from the repository, and each output shown is from a real run (trimmed; random values differ on yours).</div></div>
+
+<section class="sx">
+<h2><span class="num">31</span>How to use the labs<span class="badge b-basic">Basic</span></h2>
+<table class="t-sky">
+<tr><th style="width:8%">Lab</th><th style="width:32%">You build</th><th style="width:18%">Goes with</th><th style="width:14%">Level</th><th>Needs</th></tr>
+<tr><td>1</td><td>Hash fingerprints, toy RSA, factoring small keys, why padding exists</td><td>Parts I–II</td><td>Basic</td><td>Python only</td></tr>
+<tr><td>2</td><td>Shor's factoring idea and a Grover search simulator</td><td>Part IV</td><td>Basic–Intermediate</td><td>Python only</td></tr>
+<tr><td>3</td><td>Learning-With-Errors encryption with small numbers</td><td>Part V, §17</td><td>Intermediate</td><td>Python only</td></tr>
+<tr><td>4</td><td>The number-theoretic transform against schoolbook multiplication</td><td>Part V, §18</td><td>Advanced</td><td>Python only</td></tr>
+<tr><td>5</td><td><b>ML-KEM-768 from scratch</b>, compatible with production libraries</td><td>Part VI, §20</td><td>Advanced</td><td>Python only</td></tr>
+<tr><td>6</td><td>ML-KEM and ML-DSA through a production library</td><td>Part VI</td><td>Basic</td><td>cryptography</td></tr>
+<tr><td>7</td><td>A hash-based one-time signature and a Merkle tree</td><td>Part VI, §22</td><td>Intermediate</td><td>Python only</td></tr>
+<tr><td>8</td><td>The pqsec toolkit protecting a small application</td><td>Parts VII–IX</td><td>Intermediate</td><td>cryptography</td></tr>
+</table>
+<div class="callout warn"><span class="tag">Rule for students</span><p>Labs 1 to 5 and 7 are for <b>understanding</b>. They are not constant-time and must never protect real data. In real systems use a vetted library, as Labs 6 and 8 do.</p></div>
+
+<h2><span class="num">32</span>Lab 1 · Classical cryptography and why it kept changing<span class="badge b-basic">Basic</span></h2>
+<p>You compute fingerprints, build a toy RSA, then break small RSA keys by factoring and see the two flaws of unpadded RSA. Watch how each extra 16 bits of key multiplies the attacker's time.</p>
+<!--CODE:labs/lab01_classical_crypto.py-->
+<pre class="out">3) Breaking small RSA keys by factoring n = p*q:
+   RSA-32  factored in  0.000 s, private key recovered: True
+   RSA-48  factored in  0.001 s, private key recovered: True
+   RSA-64  factored in  0.048 s, private key recovered: True
+   RSA-80  factored in  0.551 s, private key recovered: True
+4) Textbook RSA is deterministic: an eavesdropper encrypts each guess and compares -> YES
+   It is also malleable: E(m1)*E(m2) = E(m1*m2): True</pre>
+<p><b>Exercises.</b> (a) Extend the factoring table to 96 and 112 bits and plot time against key size. (b) Estimate from your plot how long RSA-512 would take with this method, then look up how RSA-512 was really factored in 1999. (c) Add random padding to <code>rsa_demo</code> and show that two encryptions of "YES" now differ.</p>
+
+<h2><span class="num">33</span>Lab 2 · The quantum threat, simulated<span class="badge b-basic">Basic</span></h2>
+<p>Shor's algorithm reduces factoring to finding a period. Here the period is found by brute force (the step a quantum computer accelerates exponentially); everything else is exactly Shor's classical post-processing from §12. Grover's search is simulated exactly, amplitude by amplitude.</p>
+<!--CODE:labs/lab02_quantum_threat.py-->
+<pre class="out">1) Shor's algorithm: N -> the period of a^x mod N -> the factors
+   3233           = 61 x 53   (a=1168 has period r=260)
+   1022117        = 1013 x 1009   (a=222545 has period r=63756)
+2) Grover's algorithm: find 1 marked item among N
+   N = 2^8  = 256   classical ~128   tries, Grover 12  steps, success probability 0.9999
+   N = 2^12 = 4096  classical ~2048  tries, Grover 50  steps, success probability 0.9999</pre>
+<p><b>Exercises.</b> (a) Print the success probability after every Grover step and observe that running <i>too long</i> makes it fall again. (b) Mark two items instead of one: how does the best number of steps change? (c) Time <code>find_period</code> for growing N and explain why this classical loop is hopeless for a 2,048-bit N.</p>
+
+<h2><span class="num">34</span>Lab 3 · Learning With Errors with small numbers<span class="badge b-inter">Intermediate</span></h2>
+<p>The whole idea of ML-KEM in 60 lines: a public key \(\mathbf{t}=\mathbf{A}\mathbf{s}+\mathbf{e}\), a bit hidden at \(q/2\), and a decryption that works because the noise is small. The last function removes the noise and recovers the secret with school algebra, which is the proof that the noise is what makes the problem hard.</p>
+<!--CODE:labs/lab03_toy_lwe.py-->
+<pre class="out">secret s (small numbers): [0, 0, 1, 0, 0, 0, 0, 0, 1, -1, 0, 1, 0, 0, 1, -1]
+public t = A s + e looks random: [2997, 1919, 2547, 418, 2383, 3232, 2425, 390] ...
+  sent 1 -> w = 1670 (0 means near 0 or q, 1 means near q/2 = 1664) -> decrypted 1
+  sent 0 -> w =    9 (0 means near 0 or q, 1 means near q/2 = 1664) -> decrypted 0
+2000 random bits decrypted correctly: 2000
+without the noise e, the secret falls to school algebra: True</pre>
+<p><b>Exercises.</b> (a) Make the errors larger (say −200…200) until decryption starts failing; relate the threshold to \(q/4\). (b) Print the largest noise \(|w - \mathit{bit}\cdot q/2|\) over 10,000 encryptions. (c) Encrypt a whole byte, one bit per ciphertext.</p>
+
+<h2><span class="num">35</span>Lab 4 · The number-theoretic transform<span class="badge b-adv">Advanced</span></h2>
+<p>Multiply two polynomials of \(\mathbb{Z}_{3329}[X]/(X^{256}+1)\) the slow way and the ML-KEM way, and check that the answers agree.</p>
+<!--CODE:labs/lab04_ntt.py-->
+<pre class="out">17 is a primitive 256th root of unity mod 3329: 17^128 = 3328 = -1, 17^256 = 1
+NTT then inverse NTT gives the polynomial back: True
+schoolbook 6.5 ms, NTT 0.5 ms, same answer: True</pre>
+
+<h2><span class="num">36</span>Lab 5 · ML-KEM-768 from scratch<span class="badge b-adv">Advanced</span></h2>
+<p>The complete FIPS 203 algorithm in about 170 lines of plain Python: hashing, the NTT, sampling, encoding, K-PKE and the Fujisaki–Okamoto wrapper, in the order of §20. Read it next to the algorithm boxes there. The test suite proves it is <b>byte-for-byte compatible</b> with a production implementation: same public key from the same seed, each side decapsulates the other's ciphertexts, and both return the same pseudorandom key for a tampered ciphertext.</p>
+<!--CODE:labs/lab05_mlkem_from_scratch.py-->
+<pre class="out">encapsulation key 1184 bytes, ciphertext 1088 bytes
+sender   key: 5f0c…  (32 bytes)
+receiver key: 5f0c…  (the same)
+tampered ciphertext gives another key (implicit rejection): True</pre>
+<p><b>Exercises.</b> (a) Change the parameters to ML-KEM-512 (\(k=2,\eta_1=3\)) and ML-KEM-1024 (\(k=4, d_u=11, d_v=5\)) and check the sizes against §20. (b) In <code>kpke_decrypt</code>, print the noise \(w - \mu\) and compare its largest coefficient with the bound 832. (c) Find every place where this code's running time depends on secret data, and explain how a production implementation avoids each one (Part VIII).</p>
+
+<h2><span class="num">37</span>Lab 6 · ML-KEM and ML-DSA in production code<span class="badge b-basic">Basic</span></h2>
+<p>What you actually write at work: a few lines against a vetted library.</p>
+<!--CODE:labs/lab06_mlkem_mldsa_library.py-->
+<pre class="out">ML-KEM-768: public key 1184 B, ciphertext 1088 B, shared key 32 B, keys equal: True
+ML-DSA-65: public key 1952 B, signature 3309 B, verifies: True
+ML-DSA-65: a changed message is rejected: True</pre>
+
+<h2><span class="num">38</span>Lab 7 · Signatures from a hash function alone<span class="badge b-inter">Intermediate</span></h2>
+<p>A WOTS one-time signature and a Merkle tree: the two ideas inside SLH-DSA (§22), simplified.</p>
+<!--CODE:labs/lab07_hash_signatures.py-->
+<pre class="out">signature: 67 hashes + 3 path hashes = 2240 bytes, verifies: True
+a changed message is rejected: True</pre>
+<p><b>Exercise.</b> Sign two <i>different</i> messages with the same one-time key, then show how an attacker who sees both signatures can forge a third. This is why it is a one-time signature, and why SLH-DSA needs its huge tree of keys.</p>
+
+<h2><span class="num">39</span>Lab 8 · The pragmatic solution, end to end<span class="badge b-inter">Intermediate</span></h2>
+<p>The toolkit of Part IX protecting a small application: a sealed token, a signed release that catches a planted backdoor, a log that catches an edited line, and a live post-quantum TLS check.</p>
+<!--CODE:labs/lab08_pqsec_end_to_end.py-->
+<pre class="out">1) sealed envelope: 1733 bytes, algorithm X25519+ML-KEM-768/SHA3-256+AES-256-GCM
+   opened: api-token-abc123
+   a tampered envelope is refused: the envelope was changed or damaged (InvalidTag)
+2) signed: {'files': 2, 'kid': '77ec9900aacff4e9'}
+   verify: True
+   after someone edits server.py: {'ok': False, 'why': '1 file(s) differ from the signed list', 'changed': ['server.py']}
+3) log: {'ok': True, 'events': 12, 'checkpoints': 2, 'unsigned_tail': 2}
+   after someone edits line 4: {'ok': False, 'events': 3, 'why': 'line 4 was changed after it was written'}
+4) TLS key exchange (needs the OpenSSL 3.5+ command and a network):
+   www.cloudflare.com   TLS 1.3, X25519MLKEM768
+   www.google.com       TLS 1.3, X25519MLKEM768</pre>
+<p><b>Project.</b> Take a small application of your own. (1) Write its cryptographic inventory (§29, step 1). (2) Seal its secrets with <code>pqsec.vault</code>. (3) Sign its releases and verify at start-up. (4) Log its sign-ins to an <code>AuditLog</code>. (5) Add the TLS check to its deployment script. (6) Write one page on what remains classical and why.</p>
+
+<h2><span class="num">40</span>A teaching plan<span class="badge b-basic">Basic</span></h2>
+<table class="t-sky">
+<tr><th style="width:10%">Session</th><th style="width:36%">Topic</th><th style="width:20%">Read</th><th>Do</th></tr>
+<tr><td>1</td><td>What security protects; the four building blocks</td><td>Part I</td><td>Lab 1, parts 1–2</td></tr>
+<tr><td>2</td><td>Why algorithms are replaced; the role of AI</td><td>Parts II–III</td><td>Lab 1, parts 3–4</td></tr>
+<tr><td>3</td><td>Quantum computing: Shor and Grover; harvest now, decrypt later</td><td>Part IV</td><td>Lab 2</td></tr>
+<tr><td>4</td><td>Lattices and Learning With Errors</td><td>Part V, §16–17</td><td>Lab 3</td></tr>
+<tr><td>5</td><td>Polynomial rings, the NTT, ML-KEM</td><td>§18–20</td><td>Labs 4 and 5</td></tr>
+<tr><td>6</td><td>Signatures: ML-DSA and hash-based SLH-DSA</td><td>§21–23</td><td>Labs 6 and 7</td></tr>
+<tr><td>7</td><td>Hybrids, TLS 1.3, pitfalls and side channels</td><td>Parts VII–VIII</td><td>Lab 8, part 4; exercises of Lab 5(c)</td></tr>
+<tr><td>8</td><td>Building and migrating a real system</td><td>Part IX, §29</td><td>Lab 8 and the project</td></tr>
+</table>
+</section>
+
+<!-- ======================================================================= APPENDICES -->
+<div class="part p7"><div class="no">Appendices</div><div class="title">Parameters, glossary and references</div></div>
+
+<h2>A. NIST security categories</h2>
+<table class="t-sky">
+<tr><th style="width:14%">Category</th><th>Attacking it must be at least as hard as</th><th>Algorithms in this paper</th></tr>
+<tr><td>1</td><td>Key search on AES-128</td><td>ML-KEM-512, SLH-DSA-128s/f, FN-DSA-512</td></tr>
+<tr><td>2</td><td>Collision search on SHA-256</td><td>ML-DSA-44</td></tr>
+<tr><td>3</td><td>Key search on AES-192</td><td>ML-KEM-768, ML-DSA-65, SLH-DSA-192s/f</td></tr>
+<tr><td>4</td><td>Collision search on SHA-384</td><td>—</td></tr>
+<tr><td>5</td><td>Key search on AES-256</td><td>ML-KEM-1024, ML-DSA-87, SLH-DSA-256s/f, FN-DSA-1024</td></tr>
+</table>
+
+<h2>B. Glossary</h2>
+<table class="t-violet">
+<tr><th style="width:22%">Term</th><th>Meaning</th></tr>
+<tr><td>CRQC</td><td>Cryptographically relevant quantum computer: one large and reliable enough to run Shor's algorithm on real key sizes.</td></tr>
+<tr><td>KEM</td><td>Key-encapsulation mechanism: KeyGen, Encaps(ek) → (K, c), Decaps(dk, c) → K.</td></tr>
+<tr><td>IND-CPA / IND-CCA2</td><td>Indistinguishability under chosen-plaintext / adaptive chosen-ciphertext attack.</td></tr>
+<tr><td>EUF-CMA / SUF-CMA</td><td>(Strong) existential unforgeability under chosen-message attack.</td></tr>
+<tr><td>(Q)ROM</td><td>(Quantum) random-oracle model: hash functions modelled as random functions an adversary may query (in superposition).</td></tr>
+<tr><td>MLWE / MSIS</td><td>Module Learning With Errors / Module Short Integer Solution: the lattice problems under ML-KEM and ML-DSA.</td></tr>
+<tr><td>NTT</td><td>Number-theoretic transform: a fast Fourier transform over \(\mathbb{Z}_q\) for polynomial multiplication.</td></tr>
+<tr><td>Core-SVP</td><td>A conservative cost model for lattice attacks: \(2^{0.292\beta}\) classical, \(2^{0.265\beta}\) quantum, for BKZ block size \(\beta\).</td></tr>
+<tr><td>FO transform</td><td>Fujisaki–Okamoto: turns IND-CPA encryption into an IND-CCA KEM by re-encryption checking.</td></tr>
+<tr><td>Hybrid</td><td>Combining a post-quantum and a classical algorithm so the result is secure if either is.</td></tr>
+<tr><td>Crypto-agility</td><td>The ability to change algorithms without redesigning systems: identifiers, versioned formats, configuration.</td></tr>
+</table>
+
+<h2>C. References</h2>
+<ol class="refs">
+<li>NIST. FIPS 203: Module-Lattice-Based Key-Encapsulation Mechanism Standard. August 2024.</li>
+<li>NIST. FIPS 204: Module-Lattice-Based Digital Signature Standard. August 2024.</li>
+<li>NIST. FIPS 205: Stateless Hash-Based Digital Signature Standard. August 2024.</li>
+<li>NIST. IR 8547 (initial public draft): Transition to Post-Quantum Cryptography Standards. November 2024.</li>
+<li>NIST. Status report on the fourth round of the PQC process; selection of HQC. March 2025.</li>
+<li>P. W. Shor. Polynomial-time algorithms for prime factorization and discrete logarithms on a quantum computer. SIAM J. Computing, 1997 (FOCS 1994).</li>
+<li>L. K. Grover. A fast quantum mechanical algorithm for database search. STOC 1996.</li>
+<li>G. Brassard, P. Høyer, A. Tapp. Quantum cryptanalysis of hash and claw-free functions. LATIN 1998.</li>
+<li>O. Regev. On lattices, learning with errors, random linear codes, and cryptography. STOC 2005.</li>
+<li>V. Lyubashevsky, C. Peikert, O. Regev. On ideal lattices and learning with errors over rings. EUROCRYPT 2010.</li>
+<li>A. Langlois, D. Stehlé. Worst-case to average-case reductions for module lattices. Designs, Codes and Cryptography, 2015.</li>
+<li>R. Avanzi et al. CRYSTALS-Kyber, algorithm specifications and supporting documentation (round 3). 2021.</li>
+<li>S. Bai et al. CRYSTALS-Dilithium, algorithm specifications and supporting documentation (round 3). 2021.</li>
+<li>D. J. Bernstein et al. SPHINCS+, submission to the NIST PQC project (round 3). 2020.</li>
+<li>M. Barbosa, D. Connolly, J. D. Duarte, A. Kaiser, P. Schwabe, K. Varner, B. Westerbaan. X-Wing: the hybrid KEM you've been looking for. 2024.</li>
+<li>K. Kwiatkowski, P. Kampanakis, B. Westerbaan, D. Stebila. Post-quantum hybrid ECDHE-MLKEM key agreement for TLS 1.3 (IETF draft).</li>
+<li>M. Roetteler, M. Naehrig, K. Svore, K. Lauter. Quantum resource estimates for computing elliptic curve discrete logarithms. ASIACRYPT 2017.</li>
+<li>C. Gidney. How to factor 2048 bit RSA integers with less than a million noisy qubits. 2025.</li>
+<li>M. Mosca. Cybersecurity in an era with quantum computers: will we be ready? IEEE Security &amp; Privacy, 2018.</li>
+<li>D. J. Bernstein et al. KyberSlash: exploiting secret-dependent division timings in Kyber implementations. 2024.</li>
+<li>NSA. Commercial National Security Algorithm Suite 2.0 (CNSA 2.0) and FAQ. 2022, updated.</li>
+<li>Cloudflare. Post-quantum cryptography across Cloudflare products; Post-quantum Tunnel (developer documentation).</li>
+</ol>
+<p class="small">Measurements in §28 and Part X were taken on 6 December 2026. Statements about deployments and timelines reflect public sources as of that date and will change; check the primary documents before relying on a specific date or parameter.</p>
+</body>
+</html>
