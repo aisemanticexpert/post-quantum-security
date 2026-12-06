@@ -128,6 +128,7 @@ pre.py { break-inside: auto; font-size: 7.3pt; line-height: 1.42; border-left: 4
 pre.py .file { position: absolute; top: 5px; left: 12px; font: 700 7.4pt -apple-system, "Helvetica Neue", Arial, sans-serif; color: #c4b5fd; letter-spacing: .04em; }
 pre.py .c { color: #94a3b8; font-style: italic; } pre.py .k { color: #f472b6; } pre.py .s { color: #86efac; } pre.py .n { color: #fdba74; } pre.py .f { color: #93c5fd; }
 pre.out { background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; border-left: 4px solid #0d9488; font-size: 7.6pt; }
+.p0 { background: linear-gradient(120deg, #0f172a, #4338ca 60%, #0d9488); } .s0 h2 .num { color: #0f172a; background: #e0e7ff; border-radius: 6px; padding: 0 7px; }
 </style>
 </head>
 <body>
@@ -160,7 +161,7 @@ pre.out { background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; border
 <p>This paper takes you from "what is computer security?" to implementing the NIST post-quantum standards in Python. It is written so that a curious non-specialist, a working engineer and a security specialist can each read it at their own depth. Every section carries a level badge:</p>
 <table class="t-sky">
 <tr><th style="width:18%">Level</th><th>Who it is for</th><th style="width:36%">Read</th></tr>
-<tr><td><span class="badge b-basic" style="margin:0">Basic</span></td><td>Anyone: students, managers, product owners. No mathematics beyond school level.</td><td>Parts I–III, §14–15, §28–29, Labs 1, 2 and 6</td></tr>
+<tr><td><span class="badge b-basic" style="margin:0">Basic</span></td><td>Anyone: students, managers, product owners. No mathematics beyond school level.</td><td><b>Start here</b>, Parts I–III, §14–15, §28–29, Labs 1, 2 and 6</td></tr>
 <tr><td><span class="badge b-inter" style="margin:0">Intermediate</span></td><td>Software, platform and security engineers who integrate and review cryptography.</td><td>Add Part IV, §16, Parts VII–IX, Labs 3, 7 and 8</td></tr>
 <tr><td><span class="badge b-adv" style="margin:0">Advanced</span></td><td>Implementers and auditors of cryptographic code, protocol designers.</td><td>Everything, especially Parts V–VI and Labs 4 and 5</td></tr>
 </table>
@@ -183,6 +184,12 @@ pre.out { background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; border
 
 <h3>Contents</h3>
 <div class="toc">
+  <div class="pt" style="color:#0f172a">Start here · The big picture</div>
+  <div>A. Why security must keep advancing <span class="lv b-basic">B</span></div>
+  <div>B. What "hard to break" means: P, NP, BQP <span class="lv b-basic">B</span></div>
+  <div>C. How long would it take to break? <span class="lv b-basic">B</span></div>
+  <div>D. Can AI break it? Is it impossible? <span class="lv b-basic">B</span></div>
+  <div>E. Why the new algorithms can be trusted <span class="lv b-basic">B</span></div>
   <div class="pt" style="color:#0369a1">Part I · Security from zero</div>
   <div>1. What are we protecting? <span class="lv b-basic">B</span></div>
   <div>2. The four building blocks <span class="lv b-basic">B</span></div>
@@ -228,6 +235,81 @@ pre.out { background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; border
   <div class="pt" style="color:#334155">Appendices</div>
   <div>A. Security categories · B. Glossary · C. References</div>
 </div>
+
+<!-- ======================================================================= START HERE -->
+<div class="part p0"><div class="no">Start here</div><div class="title">The big picture in ten minutes</div>
+<div class="what">Before any detail: why security has to keep advancing, what "hard to break" really means (the famous P, NP and BQP), how long an attack would take, whether AI changes that, and why the new algorithms can be trusted. No mathematics needed.</div></div>
+
+<section class="s0">
+<h2><span class="num">A</span>Why security must keep advancing<span class="badge b-basic">Basic</span></h2>
+<p>Security is a race between lock makers and lock pickers. A lock that was excellent in 1977 is opened in seconds today, not because it was badly made but because the pickers' tools improved. In computing the tools improve in three ways:</p>
+<ul>
+<li><b>Computers get faster.</b> A key that needed centuries of guessing in 1980 needs hours now.</li>
+<li><b>Mathematicians find shortcuts.</b> A clever new method can do in a day what brute force would do in a billion years.</li>
+<li><b>A new kind of machine appears.</b> This is rare, and it is happening now: the quantum computer.</li>
+</ul>
+<p>Today almost every secure connection on Earth (banking, messaging, software updates, government) depends on two mathematical problems: <i>factoring large numbers</i> (RSA) and <i>discrete logarithms</i> (Diffie–Hellman, elliptic curves). In 1994 Peter Shor showed that a large quantum computer solves both quickly. Such a machine does not exist yet, but secrets sent today can be recorded and opened when it does. So the locks must be changed <b>before</b> the new lock pick is finished. That change is called <b>post-quantum cryptography</b>: new locks, running on ordinary computers, that even a quantum computer cannot pick.</p>
+
+<h2><span class="num">B</span>What "hard to break" means: P, NP and BQP<span class="badge b-basic">Basic</span></h2>
+<p>All modern cryptography is built on <b>one-way problems</b>: easy in one direction, hopeless in the other. Mixing two paints is easy; un-mixing them is not. Multiplying two large primes takes a computer a microsecond; finding the two primes from their product takes longer than the age of the universe. The key is the two primes.</p>
+<p>Computer scientists sort problems into classes by how the work grows as the problem gets bigger. Three classes matter here:</p>
+<table class="t-sky">
+<tr><th style="width:10%">Class</th><th style="width:38%">Meaning in plain words</th><th>Examples</th></tr>
+<tr><td><b>P</b></td><td>Problems an ordinary computer can <b>solve</b> quickly.</td><td>Sorting a list, multiplying numbers, checking if a number is prime</td></tr>
+<tr><td><b>NP</b></td><td>Problems whose answer, once someone gives it to you, can be <b>checked</b> quickly, even if finding it seems hopeless.</td><td>A finished Sudoku; the two prime factors of a number; a short vector in a lattice</td></tr>
+<tr><td><b>BQP</b></td><td>Problems a <b>quantum</b> computer can solve quickly.</td><td>Everything in P, plus factoring and discrete logarithms (Shor's algorithm)</td></tr>
+</table>
+<figure>
+<svg width="620" height="250" viewBox="0 0 620 250" font-family="-apple-system, Helvetica Neue, Arial, sans-serif" font-size="11">
+  <ellipse cx="230" cy="125" rx="215" ry="112" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+  <ellipse cx="400" cy="125" rx="205" ry="92" fill="#ccfbf1" stroke="#0d9488" stroke-width="1.5" fill-opacity=".75"/>
+  <ellipse cx="318" cy="150" rx="62" ry="40" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+  <text x="40" y="52" font-weight="800" fill="#5b21b6" font-size="13">NP: easy to check</text>
+  <text x="452" y="158" font-weight="800" fill="#0f766e" font-size="13">BQP: easy for a</text><text x="452" y="174" font-weight="800" fill="#0f766e" font-size="13">quantum computer</text>
+  <text x="318" y="146" text-anchor="middle" font-weight="800" fill="#92400e" font-size="13">P</text>
+  <text x="318" y="162" text-anchor="middle" fill="#92400e">sorting, multiplying</text>
+  <circle cx="300" cy="84" r="5" fill="#e11d48"/><text x="312" y="80" fill="#be123c" font-weight="700">factoring, discrete logs</text><text x="312" y="94" fill="#be123c">RSA, elliptic curves: BROKEN by quantum</text>
+  <circle cx="46" cy="96" r="5" fill="#15803d"/><text x="58" y="100" fill="#166534" font-weight="700">lattice problems</text><text x="40" y="118" fill="#166534">ML-KEM, ML-DSA:</text><text x="40" y="132" fill="#166534">no quantum shortcut known</text>
+  <circle cx="96" cy="196" r="5" fill="#6d28d9"/><text x="108" y="194" fill="#5b21b6" font-weight="700">hardest NP problems</text><text x="108" y="208" fill="#5b21b6">Sudoku, travelling salesman</text>
+</svg>
+<figcaption>How the classes are believed to relate. Old public-key cryptography sits where a quantum computer reaches; the new standards sit where it is believed not to.</figcaption>
+</figure>
+<p><b>The famous open question: is P = NP?</b> If P equalled NP, every problem whose answer is easy to check would also be easy to solve, and <i>no</i> cryptography of this kind could exist. Almost all experts believe \( \mathrm{P} \ne \mathrm{NP} \), but nobody has proved it; it is one of the seven Millennium Prize Problems, with a one-million-dollar reward. A second belief matters just as much here: that quantum computers cannot solve everything in NP either (\(\mathrm{NP} \not\subseteq \mathrm{BQP}\)). Quantum computers are not magic; they give huge speed-ups only for problems with a special repeating structure, like factoring.</p>
+<div class="callout key"><span class="tag">The whole idea of post-quantum cryptography in one sentence</span><p>Move from problems that lie <b>inside BQP</b> (factoring, discrete logarithms: easy for a quantum computer) to problems believed to lie <b>outside BQP</b> (lattice problems, hash functions: no quantum shortcut known after decades of searching).</p></div>
+
+<h2><span class="num">C</span>How long would it take to break?<span class="badge b-basic">Basic</span></h2>
+<p>Imagine an attacker with a machine doing \(10^{18}\) operations every second, the speed of today's largest supercomputers, using the <b>best attack anyone has published</b>:</p>
+<table class="t-rose">
+<tr><th style="width:23%">Lock</th><th style="width:25%">Ordinary computers</th><th style="width:25%">Large quantum computer</th><th>Verdict</th></tr>
+<tr><td>RSA-2048 (today's web)</td><td>\(\approx 2^{112}\) steps: 160 million years</td><td>hours to days</td><td class="bad">Falls to quantum</td></tr>
+<tr><td>Elliptic curve P-256, X25519</td><td>\(\approx 2^{128}\) steps: \(10^{13}\) years</td><td>hours to days</td><td class="bad">Falls to quantum</td></tr>
+<tr><td>AES-256 (bulk encryption)</td><td>\(2^{256}\) steps: \(10^{51}\) years</td><td>\(\approx 2^{128}\) steps: \(10^{13}\) years</td><td class="ok">Safe</td></tr>
+<tr><td><b>ML-KEM-768</b> (new standard)</td><td>\(\approx 2^{182}\) steps: \(10^{29}\) years</td><td>\(\approx 2^{165}\) steps: \(10^{24}\) years</td><td class="ok">Safe against both</td></tr>
+</table>
+<p class="small">The universe is about \(1.4\times10^{10}\) years old. \(10^{24}\) years is tens of trillions of times longer. Figures are the estimates of §20 (core-SVP model) and are deliberately conservative; "quantum" steps are also far slower than classical ones.</p>
+<p>The lesson of the table: against the old locks, a quantum computer turns "millions of years" into "days". Against the new ones, the best known attack, classical or quantum, still needs unimaginably longer than the universe has existed.</p>
+
+<h2><span class="num">D</span>Can AI break it? Is it impossible?<span class="badge b-basic">Basic</span></h2>
+<p><b>AI is software that runs on computers, so it obeys the same limits.</b> An AI cannot perform \(2^{165}\) steps any faster than the hardware it runs on; being "intelligent" does not make an astronomically long calculation short. Learning from examples does not help either: a well-designed cipher's output is, by design, indistinguishable from random noise, so there is no pattern to learn.</p>
+<p>The only way anyone, human or AI, breaks these systems is by discovering a <b>new mathematical shortcut</b>, an algorithm nobody has thought of. Honesty requires three statements here:</p>
+<ol>
+<li><b>It is not proven impossible.</b> No practical encryption has a proof that it can never be broken (that would require proving \(\mathrm{P}\ne\mathrm{NP}\) and more). "Secure" means: the world's best mathematicians have attacked this openly for decades and found no efficient method.</li>
+<li><b>Nobody can give an honest number of years.</b> A shortcut is a discovery, not a calculation: it could come in 5 years, 500, or never. What we can say is that lattice problems have been studied intensively since the 1980s, by classical and quantum algorithm designers, without one.</li>
+<li><b>Where AI really helps attackers is around the mathematics</b>: finding bugs in code, reading keys from timing and power measurements, guessing passwords, tricking people (Part III).</li>
+</ol>
+<div class="callout warn"><span class="tag">So we do not rely on one belief</span><p>Because "believed hard" is not "proven hard", good engineering adds safety nets: <b>hybrids</b> (a new algorithm locked together with an old one: an attacker must break both), a <b>spare of a different kind</b> (SLH-DSA depends only on hash functions, not lattices), and <b>crypto-agility</b> (systems built so an algorithm can be swapped quickly if a shortcut is ever found).</p></div>
+
+<h2><span class="num">E</span>Why the new algorithms can be trusted<span class="badge b-basic">Basic</span></h2>
+<table class="t-green">
+<tr><th style="width:30%">Reason</th><th>What it means</th></tr>
+<tr><td><b>A different kind of problem</b></td><td>Finding a hidden point in a lattice of hundreds of dimensions has no repeating structure for Shor's method to exploit. The best known quantum attacks are only slightly faster than classical ones.</td></tr>
+<tr><td><b>Decades of study</b></td><td>Lattice algorithms have been researched since 1982 and lattice cryptography since 1996. The underlying Learning-With-Errors problem (2005) comes with a mathematical proof linking it to the hardest cases of lattice problems.</td></tr>
+<tr><td><b>An open, world-wide competition</b></td><td>NIST's selection ran from 2016 to 2024. Dozens of designs were attacked in public by hundreds of cryptographers; several were broken and eliminated, which is the process working. The survivors became FIPS 203, 204 and 205.</td></tr>
+<tr><td><b>Large safety margins</b></td><td>Parameters are chosen so that even if attacks improve substantially, the remaining work is still out of reach.</td></tr>
+<tr><td><b>Belt and braces</b></td><td>Deployed as hybrids with today's algorithms, with a hash-based alternative in reserve.</td></tr>
+</table>
+<div class="callout eng"><span class="tag">Where to go next</span><p>Parts I to III build the basics and the history. Part IV shows exactly how a quantum computer breaks RSA. Parts V and VI give the mathematics of the new algorithms. Parts VII to X show how to deploy them and let you build them yourself in Python.</p></div>
+</section>
 
 <!-- ======================================================================= PART I (new) -->
 <div class="part pa"><div class="no">Part I</div><div class="title">Security from zero</div>

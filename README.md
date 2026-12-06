@@ -3,7 +3,7 @@
 A white paper, a course and working Python code that take you from "what is computer security?" to
 implementing NIST's post-quantum standards (ML-KEM, ML-DSA, SLH-DSA).
 
-- **White paper (53 pages, PDF):** [docs/whitepaper/post-quantum-security.pdf](docs/whitepaper/post-quantum-security.pdf)
+- **White paper (57 pages, PDF):** [docs/whitepaper/post-quantum-security.pdf](docs/whitepaper/post-quantum-security.pdf)
 - **Eight hands-on labs:** [`labs/`](labs), from toy RSA to ML-KEM-768 written from scratch
 - **A small toolkit you can reuse:** [`pqsec/`](pqsec): sealed secrets, signed releases, a tamper-evident log, a TLS check
 
