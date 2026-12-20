@@ -109,6 +109,71 @@ class Log(Base):
         self.assertIn("checkpoint", broken(lines[:4] + [json.dumps(cp, sort_keys=True, separators=(",", ":"))] + lines[5:])["why"])
         self.assertTrue(broken(lines)["ok"])
 
+    def test_cut_off_tail_and_missing_log_are_found_with_an_anchor(self):
+        path, anchor = os.path.join(self.tmp.name, "audit.jsonl"), os.path.join(self.tmp.name, "anchor.jsonl")
+        log = auditlog.AuditLog(path, self.keys, checkpoint_every=5, anchor_path=anchor)
+        for i in range(12):
+            log.append("sign_in", user="u%d" % i)
+        self.assertTrue(log.verify(anchor)["ok"])
+        self.assertEqual(log.head()[0], 12)
+        with open(path) as fh:
+            lines = fh.read().splitlines()
+        with open(path, "w") as fh:                               # cut back to the first checkpoint
+            fh.write("\n".join(lines[:5]) + "\n")
+        self.assertTrue(log.verify()["ok"])                       # without the anchor the cut is invisible
+        self.assertIn("line 10 is gone", log.verify(anchor)["why"])
+        os.remove(path)
+        self.assertFalse(log.verify()["ok"])
+        self.assertTrue(log.verify(allow_missing=True)["ok"])
+        self.assertFalse(log.verify(anchor, allow_missing=True)["ok"])
+
+
+class Pinning(Base):
+    def test_a_swapped_public_key_file_does_not_pass_a_pinned_check(self):
+        root = os.path.join(self.tmp.name, "app")
+        os.makedirs(root)
+        with open(os.path.join(root, "a.py"), "w") as fh:
+            fh.write("A = 1\n")
+        real_kid = release.sign_tree(root, "v1", self.keys)["kid"]
+        self.assertTrue(release.verify_tree(root, folder=self.keys, kid=real_kid)["ok"])
+        # an attacker who can write the key folder makes their own release key and re-signs a changed tree
+        attacker = os.path.join(self.tmp.name, "attacker")
+        with open(os.path.join(root, "a.py"), "w") as fh:
+            fh.write("A = 'backdoor'\n")
+        release.sign_tree(root, "evil", attacker)
+        for name in ("release.sign.pub.json",):
+            with open(os.path.join(attacker, name)) as src, open(os.path.join(self.keys, name), "w") as dst:
+                dst.write(src.read())
+        self.assertTrue(release.verify_tree(root, folder=self.keys)["ok"])           # unpinned: fooled
+        r = release.verify_tree(root, folder=self.keys, kid=real_kid)
+        self.assertFalse(r["ok"])
+        self.assertTrue(r["pinned"])
+
+    def test_a_kid_field_that_does_not_match_the_key_bytes_is_refused(self):
+        sig = signing.sign("m", "release", self.keys)
+        public = dict(signing.public_key("release", self.keys))
+        other = signing.load_keys("release", os.path.join(self.tmp.name, "k2"))[2]
+        forged = dict(other, kid=public["kid"])                                       # claims the real key id
+        self.assertFalse(signing.verify("m", sig, "release", public=forged))
+
+
+class KeyFiles(Base):
+    def test_a_passphrase_wraps_key_files_at_rest(self):
+        os.environ["PQSEC_KEY_PASSPHRASE"] = "correct horse battery staple"
+        self.addCleanup(os.environ.pop, "PQSEC_KEY_PASSPHRASE", None)
+        env = vault.seal("secret", "l", self.keys)
+        with open(os.path.join(self.keys, "vault.key.json")) as fh:
+            raw = fh.read()
+        self.assertIn("pqsec_wrapped", raw)
+        self.assertNotIn("mlkem768_seed", raw)
+        self.assertEqual(vault.unseal(env, "l", self.keys), b"secret")
+        os.environ["PQSEC_KEY_PASSPHRASE"] = "wrong"
+        with self.assertRaises(PQError):
+            vault.unseal(env, "l", self.keys)
+        del os.environ["PQSEC_KEY_PASSPHRASE"]
+        with self.assertRaises(PQError):
+            vault.unseal(env, "l", self.keys)
+
 
 if __name__ == "__main__":
     unittest.main()

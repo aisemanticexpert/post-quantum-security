@@ -4,8 +4,8 @@
     seal LABEL < secret > env    seal standard input into a JSON envelope
     unseal LABEL < env           open an envelope
     sign-tree FOLDER             sign every file in a folder
-    verify-tree FOLDER           check a signed folder
-    audit-verify LOGFILE         check a tamper-evident log
+    verify-tree FOLDER           check a signed folder (pin the key with $PQSEC_RELEASE_KID)
+    audit-verify LOGFILE [ANCHOR]  check a tamper-evident log, against its anchor file if given
     tls-check HOST [HOST ...]    which hosts negotiate post-quantum TLS
 """
 import json
@@ -37,7 +37,7 @@ def main(argv=None):
             print(json.dumps(r, indent=1))
             return 0 if r["ok"] else 1
         elif cmd == "audit-verify":
-            r = auditlog.AuditLog(rest[0]).verify()
+            r = auditlog.AuditLog(rest[0]).verify(anchor=rest[1] if len(rest) > 1 else None)
             print(json.dumps(r, indent=1))
             return 0 if r["ok"] else 1
         elif cmd == "tls-check":

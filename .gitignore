@@ -4,3 +4,5 @@ __pycache__/
 .DS_Store
 *.sealed.json
 pqsec-manifest.json
+# Break the Vault material: never commit the secret half
+bv/
