@@ -6,6 +6,8 @@ implementing NIST's post-quantum standards (ML-KEM, ML-DSA, SLH-DSA).
 - **White paper (57 pages, PDF):** [docs/whitepaper/post-quantum-security.pdf](docs/whitepaper/post-quantum-security.pdf)
 - **Eight hands-on labs:** [`labs/`](labs), from toy RSA to ML-KEM-768 written from scratch
 - **A small toolkit you can reuse:** [`pqsec/`](pqsec): sealed secrets, signed releases, a tamper-evident log, a TLS check
+- **An open challenge:** [`challenge/`](challenge): Quantum Vault, a notes app built on `pqsec`, and the kit for
+  *Break the Vault*, a 30-day red team and blue team challenge with hash-committed flags
 
 ## Who it is for
 
@@ -22,7 +24,7 @@ git clone https://github.com/aisemanticexpert/post-quantum-security
 cd post-quantum-security
 python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-python -m unittest discover -s tests              # 13 tests
+python -m unittest discover -s tests              # 27 tests (the challenge app's need challenge/requirements.txt)
 python labs/lab01_classical_crypto.py             # then lab02 ... lab08
 ```
 
