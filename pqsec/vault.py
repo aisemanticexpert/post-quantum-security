@@ -13,7 +13,7 @@ import os
 import threading
 import time
 
-from ._util import PQError, b64, key_dir, key_id, read_json, require_pq, unb64, write_private
+from ._util import PQError, b64, key_dir, key_id, read_secret, require_pq, unb64, write_secret
 
 ALG = "X25519+ML-KEM-768/SHA3-256+AES-256-GCM"
 XWING_LABEL = b"\\.//^\\"            # X-Wing's six-byte domain separator
@@ -36,14 +36,14 @@ def load_keys(folder=None, create=True):
     from cryptography.hazmat.primitives.asymmetric import mlkem, x25519
     path = os.path.join(key_dir(folder), "vault.key.json")
     with _LOCK:
-        doc = read_json(path)
+        doc = read_secret(path)
         if doc is None:
             if not create:
                 raise PQError("no vault key in %s" % os.path.dirname(path))
             doc = {"alg": ALG, "created": time.time(),
                    "mlkem768_seed": b64(mlkem.MLKEM768PrivateKey.generate().private_bytes_raw()),
                    "x25519": b64(x25519.X25519PrivateKey.generate().private_bytes_raw())}
-            write_private(path, doc)
+            write_secret(path, doc)
         return _Keys(doc)
 
 

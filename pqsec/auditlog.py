@@ -1,6 +1,12 @@
 """A tamper-evident log: every line carries the SHA3-256 of the line before (a hash chain), and every
 `checkpoint_every` lines a hybrid signature. Editing, removing, inserting or reordering a line breaks
-the chain at that line; rewriting the whole file needs the signing key."""
+the chain at that line; rewriting the whole file needs the signing key.
+
+Cutting lines off the END of a log leaves a shorter log that is still a valid chain. Two defences:
+- `anchor_path`: every signed checkpoint's (n, hash) is also appended there. Keep that file somewhere the
+  log's host cannot rewrite (another machine, write-once storage, a public timestamp) and pass it to verify().
+- `head()`: the latest (n, hash); publish it from time to time for the same reason.
+A missing log is a failure, not an empty success, unless verify(allow_missing=True)."""
 import hashlib
 import json
 import os
@@ -8,6 +14,7 @@ import threading
 import time
 
 from . import signing
+from ._util import PQError
 
 GENESIS = "0" * 64
 
@@ -17,8 +24,8 @@ def _canonical(row):
 
 
 class AuditLog:
-    def __init__(self, path, folder=None, checkpoint_every=50):
-        self.path, self.folder, self.every = path, folder, checkpoint_every
+    def __init__(self, path, folder=None, checkpoint_every=50, anchor_path=None):
+        self.path, self.folder, self.every, self.anchor_path = path, folder, checkpoint_every, anchor_path
         self.lock = threading.Lock()
 
     def _last(self):
@@ -43,15 +50,43 @@ class AuditLog:
             fd = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
             with os.fdopen(fd, "a", encoding="utf-8") as fh:
                 fh.write(_canonical(row) + "\n")
+            if self.anchor_path and "checkpoint" in row:
+                fd = os.open(self.anchor_path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+                with os.fdopen(fd, "a", encoding="utf-8") as fh:
+                    fh.write(_canonical({"n": row["n"], "hash": row["hash"]}) + "\n")
             return row["hash"]
 
-    def verify(self):
-        """-> {"ok", "events", "checkpoints", "unsigned_tail", "why"}."""
+    def head(self):
+        """(n, hash) of the last line: publish it outside the host so a cut-off tail is noticed."""
+        last = self._last() or {}
+        return last.get("n", 0), last.get("hash", GENESIS)
+
+    @staticmethod
+    def _anchors(anchor):
+        if anchor is None:
+            return []
+        if isinstance(anchor, (list, tuple)):
+            return [(int(n), h) for n, h in anchor]
+        try:
+            fh = open(anchor, encoding="utf-8")
+        except OSError:
+            raise PQError("the anchor file %s cannot be read" % anchor)
+        with fh:
+            return [(int(r["n"]), r["hash"]) for r in map(json.loads, filter(str.strip, fh.read().splitlines()))]
+
+    def verify(self, anchor=None, allow_missing=False):
+        """-> {"ok", "events", "checkpoints", "unsigned_tail", "why"}.
+
+        `anchor`: the anchor file's path, or a list of (n, hash) pairs, kept outside the log's host. Every
+        anchored line must still be in the log with the same hash, so a cut-off tail is found."""
         try:
             with open(self.path, encoding="utf-8") as fh:
                 lines = [ln for ln in fh.read().splitlines() if ln.strip()]
         except OSError:
-            return {"ok": True, "events": 0, "checkpoints": 0, "unsigned_tail": 0}
+            if allow_missing and not self._anchors(anchor):
+                return {"ok": True, "events": 0, "checkpoints": 0, "unsigned_tail": 0}
+            return {"ok": False, "events": 0, "why": "the log file is missing"}
+        hashes = {}
         prev, checkpoints, last_signed = GENESIS, 0, 0
         for i, line in enumerate(lines, 1):
             try:
@@ -69,5 +104,9 @@ class AuditLog:
                 checkpoints, last_signed = checkpoints + 1, i
             elif i % self.every == 0:
                 return {"ok": False, "events": i - 1, "why": "line %d should carry a signed checkpoint" % i}
-            prev = digest
+            prev = hashes[i] = digest
+        for n, h in self._anchors(anchor):
+            if hashes.get(n) != h:
+                why = "line %d is gone (the log was cut short)" % n if n not in hashes else "line %d differs from its anchor" % n
+                return {"ok": False, "events": len(lines), "why": why}
         return {"ok": True, "events": len(lines), "checkpoints": checkpoints, "unsigned_tail": len(lines) - last_signed}
