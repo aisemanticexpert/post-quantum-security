@@ -84,6 +84,9 @@ def create_app(settings=None):
     def client_ip(request):
         if s.trust_cf_ip and request.headers.get("cf-connecting-ip"):
             return request.headers["cf-connecting-ip"][:64]
+        if s.client_ip_header and request.headers.get(s.client_ip_header):
+            # the proxy appends the address it saw last; anything before it was sent by the client
+            return request.headers[s.client_ip_header].split(",")[-1].strip()[:64]
         return request.client.host if request.client else "unknown"
 
     def current(request):

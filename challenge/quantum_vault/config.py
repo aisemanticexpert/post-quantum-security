@@ -21,6 +21,7 @@ class Settings:
     open_signup: bool        # challenge participants may make their own accounts
     trust_cf_ip: bool        # take the client address from Cloudflare's CF-Connecting-IP header
     pinned_kids: dict        # {"account": kid, "session": kid, "audit": kid}; empty = not pinned
+    client_ip_header: str = ""   # or from this header set by your own reverse proxy (x-forwarded-for: last hop)
 
     @classmethod
     def from_env(cls):
@@ -38,4 +39,5 @@ class Settings:
             open_signup=_flag("QV_OPEN_SIGNUP", "1"),
             trust_cf_ip=_flag("QV_TRUST_CF_IP", "0"),
             pinned_kids=json.loads(os.environ.get("QV_PINNED_KIDS", "{}")),
+            client_ip_header=os.environ.get("QV_CLIENT_IP_HEADER", "").strip().lower(),
         )

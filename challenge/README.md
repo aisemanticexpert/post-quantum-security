@@ -74,6 +74,21 @@ independent audit.
    with `python -m challenge.kit.verify_claim ~/bv/public <kind> <name> <value>`.
 8. **After the challenge** publish `~/bv/secret/` so anyone can recheck every commitment, and retire every key.
 
+## One-command deploy on a VPS (Hostinger KVM or any Ubuntu server)
+
+Point a DNS A record at the server (in Cloudflare, "DNS only"), then on the server:
+
+```sh
+git clone https://github.com/aisemanticexpert/post-quantum-security && cd post-quantum-security
+sudo bash challenge/deploy/setup_server.sh vault-challenge.example.com
+```
+
+That is **demo mode**: the challenge secrets and the release signature are made on the server, which is fine for
+a preview but lets anyone who breaks into the server re-sign a release. For the real challenge, make them on your
+offline laptop (runbook above) and pass `--setup`, `--manifest`, `--release-pub` and `--ref`. Caddy serves HTTPS
+and offers X25519MLKEM768; the script opens only ports 22, 80 and 443 and runs the app as a locked-down
+systemd service.
+
 ## Run it locally
 
 ```sh
