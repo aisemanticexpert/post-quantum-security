@@ -6,3 +6,4 @@ __pycache__/
 pqsec-manifest.json
 # Break the Vault material: never commit the secret half
 bv/
+hndl-demo-output/
