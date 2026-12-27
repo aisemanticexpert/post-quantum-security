@@ -1,0 +1,7 @@
+{"system":"payments","file":"payments/Signer.java","line":6,"quote":"Signature s = Signature.getInstance(\"SHA256withECDSA\");","algorithm":"SHA256withECDSA","job":"signature","confidence":"high","question":""}
+{"system":"claims-api","file":"claims-api/documents.py","line":8,"quote":"return archive_public_key.encrypt(data_key, oaep)      # RSA-3072","algorithm":"RSA-3072","job":"key transport","confidence":"high","question":""}
+{"system":"claims-api","file":"claims-api/tokens.py","line":5,"quote":"return jwt.encode(claims, private_key, algorithm=\"ES256\")","algorithm":"ES256","job":"signature","confidence":"high","question":""}
+{"system":"archive","file":"archive/backup.sh","line":3,"quote":"tar cz /data/policies | openssl enc -aes-256-cbc -pbkdf2 -pass file:/keys/archive.pass > policies.tgz.enc","algorithm":"AES-256","job":"bulk encryption","confidence":"medium","question":"Records: how many characters does the passphrase have, and who created it?"}
+{"system":"vpn","file":"vpn/wireguard.conf","line":4,"quote":"PresharedKey = ...","algorithm":"WireGuard","job":"key exchange","confidence":"high","question":""}
+{"system":"firmware","file":"firmware/release.sh","line":3,"quote":"openssl dgst -sha256 -sign /hsm/fw-root.key -out unit.bin.sig unit.bin     # ECDSA P-256","algorithm":"ECDSA","job":"signature","confidence":"high","question":""}
+{"system":"identity","file":"identity/kms.tf","line":3,"quote":"customer_master_key_spec = \"ECC_NIST_P256\"","algorithm":"ECDSA","job":"signature","confidence":"low","question":""}

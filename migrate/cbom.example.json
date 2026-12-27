@@ -1,0 +1,290 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:5e8c39db-15e5-45f0-b0c0-f4008ade944a",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "application",
+      "name": "estate"
+    }
+  },
+  "components": [
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/3des-or-rc4",
+      "name": "3DES or RC4",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "block-cipher",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "payments/LegacyBatch.java",
+            "line": 5
+          }
+        ]
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/aes-256",
+      "name": "AES-256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "block-cipher",
+          "nistQuantumSecurityLevel": 5
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "archive/backup.sh",
+            "line": 3
+          },
+          {
+            "location": "identity/kms.tf",
+            "line": 8
+          },
+          {
+            "location": "vpn/ipsec.conf",
+            "line": 3
+          },
+          {
+            "location": "vpn/ipsec.conf",
+            "line": 4
+          }
+        ]
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/ecdh",
+      "name": "ECDH",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "key-agree",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "edge/nginx.conf",
+            "line": 6
+          },
+          {
+            "location": "partner-gateway/nginx.conf",
+            "line": 6
+          },
+          {
+            "location": "vpn/ipsec.conf",
+            "line": 3
+          },
+          {
+            "location": "vpn/ipsec.conf",
+            "line": 4
+          },
+          {
+            "location": "vpn/sshd_config",
+            "line": 1
+          }
+        ]
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/ecdsa",
+      "name": "ECDSA",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "firmware/release.sh",
+            "line": 3
+          },
+          {
+            "location": "identity/kms.tf",
+            "line": 3
+          },
+          {
+            "location": "payments/Signer.java",
+            "line": 6
+          }
+        ]
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/ecdsa-secp256r1-certificate",
+      "name": "ECDSA secp256r1 certificate",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "certs/www.crt",
+            "line": 0
+          }
+        ]
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/ed25519",
+      "name": "Ed25519",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "vpn/sshd_config",
+            "line": 2
+          }
+        ]
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/ml-kem-768-hybrid",
+      "name": "ML-KEM-768 hybrid",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "kem",
+          "nistQuantumSecurityLevel": 3
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "edge/nginx.conf",
+            "line": 6
+          },
+          {
+            "location": "vpn/sshd_config",
+            "line": 1
+          }
+        ]
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/rsa-encryption",
+      "name": "RSA encryption",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "pke",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "archive/backup.sh",
+            "line": 4
+          },
+          {
+            "location": "claims-api/documents.py",
+            "line": 6
+          },
+          {
+            "location": "claims-api/documents.py",
+            "line": 7
+          }
+        ]
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/rsa-signature",
+      "name": "RSA signature",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "claims-api/tokens.py",
+            "line": 5
+          },
+          {
+            "location": "claims-api/tokens.py",
+            "line": 8
+          },
+          {
+            "location": "vpn/sshd_config",
+            "line": 2
+          }
+        ]
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/rsa-2048-certificate",
+      "name": "RSA-2048 certificate",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "certs/partners.crt",
+            "line": 0
+          }
+        ]
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/sha-1-or-md5",
+      "name": "SHA-1 or MD5",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "mobile/pinning.go",
+            "line": 3
+          }
+        ]
+      }
+    }
+  ]
+}

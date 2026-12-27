@@ -1,2 +1,3 @@
 # ML-KEM and ML-DSA (FIPS 203 / 204) through PyCA cryptography. Tested with 50.0.2.
 cryptography>=50
+rdflib>=7        # Lab 23 only
