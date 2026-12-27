@@ -1,0 +1,11 @@
+system,owner,what it protects,secret for years,migration years,internet facing,blast
+edge,Platform,Customer web sessions and applications,10,1,yes,high
+partner-gateway,Integration,Medical reports exchanged with hospitals,30,2,yes,high
+claims-api,Claims,Claim files with medical reports,30,3,yes,high
+payments,Payments,Payment instructions,1,3,no,high
+firmware,Telematics,Integrity of 40000 vehicle units,15,5,no,high
+archive,Records,Life policies and beneficiaries,60,2,no,high
+identity,Security,Customer sign-in tokens,0,2,yes,high
+vpn,Network,All branch office traffic,10,2,yes,high
+mobile,Mobile,Certificate pins in the app,0,1,yes,low
+certs,Platform,Public web certificates,0,2,yes,high

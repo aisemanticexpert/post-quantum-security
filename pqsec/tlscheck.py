@@ -35,7 +35,8 @@ def tls_group(host, port=443, timeout=20):
                            timeout=timeout)
     except (OSError, subprocess.TimeoutExpired) as e:
         return {"host": host, "group": None, "post_quantum": None, "detail": str(e)[:120]}
-    m = re.search(r"Negotiated TLS1\.3 group:\s*(\S+)", p.stdout + p.stderr)
+    m = re.search(r"(?:Negotiated TLS1\.3 group|Peer Temp Key|Server Temp Key):\s*([^\s,]+)", p.stdout + p.stderr)
+    v = "" if "version: TLSv1.3" in p.stdout + p.stderr else "older than TLS 1.3, "
     if not m:
-        return {"host": host, "group": None, "post_quantum": False, "detail": "no TLS 1.3 handshake"}
-    return {"host": host, "group": m.group(1), "post_quantum": m.group(1) == PQ_GROUP, "detail": "TLS 1.3, " + m.group(1)}
+        return {"host": host, "group": None, "post_quantum": False, "detail": "no TLS handshake"}
+    return {"host": host, "group": m.group(1), "post_quantum": m.group(1) == PQ_GROUP, "detail": v + m.group(1)}
