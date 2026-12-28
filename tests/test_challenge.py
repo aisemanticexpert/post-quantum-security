@@ -194,3 +194,18 @@ class Kit(unittest.TestCase):
             env = read_json(os.path.join(pub, "track-a", "envelopes", "A1.03.json"))
             self.assertEqual(vault.unseal(env, "break-the-vault:A1.03", os.path.join(sec, "keys")).decode(),
                              flags["A1.03"])
+
+
+@unittest.skipUnless(pqsec.HAVE_PQ, 'needs "cryptography>=50"')
+class HarvestNowDemo(unittest.TestCase):
+    def test_the_classical_recording_falls_and_the_hybrid_one_stays_sealed(self):
+        from challenge.lab import hndl_demo
+        with tempfile.TemporaryDirectory() as d:
+            r = hndl_demo.run(d, rsa_bits=64, guesses=500)
+            self.assertTrue(r["classical"]["broken"])
+            self.assertFalse(r["post_quantum"]["broken"])
+            self.assertTrue(r["log"]["ok"])
+            with open(os.path.join(d, "recording-post-quantum.json")) as fh:
+                self.assertNotIn(hndl_demo.PASSWORD, fh.read())
+            with open(os.path.join(d, "report.md")) as fh:
+                self.assertIn("Password recovered: yes", fh.read())

@@ -74,6 +74,18 @@ independent audit.
    with `python -m challenge.kit.verify_claim ~/bv/public <kind> <name> <value>`.
 8. **After the challenge** publish `~/bv/secret/` so anyone can recheck every commitment, and retire every key.
 
+## Lab demo: harvest now, decrypt later
+
+```sh
+python -m challenge.lab.hndl_demo --out hndl-demo-output
+```
+
+Alice signs in twice, once with a classical key exchange and once with the ML-KEM-768 + X25519 hybrid; both
+recordings are then attacked from the files alone. The classical one is broken by factoring (a toy-size key, since
+a laptop cannot run Shor's algorithm); the hybrid one stays sealed even after the demo hands the attacker its
+X25519 key, as Shor would. The run writes the recordings, a hybrid-signed attack log and a one-page `report.md`
+to show a buyer. It runs in about a second.
+
 ## One-command deploy on a VPS (Hostinger KVM or any Ubuntu server)
 
 Point a DNS A record at the server (in Cloudflare, "DNS only"), then on the server:
